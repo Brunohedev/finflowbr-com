@@ -141,6 +141,7 @@ export async function syncSubscription(
   stripe: Stripe,
   admin: SupabaseClient,
   subscriptionId: string,
+  options: { requireExistingUser?: boolean } = {},
 ): Promise<SubscriptionRow | null> {
   const retrievedAt = new Date().toISOString();
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
@@ -191,6 +192,14 @@ export async function syncSubscription(
       return current as SubscriptionRow;
     }
   } else {
+    if (options.requireExistingUser) {
+      const { data: authUser, error: authError } = await admin.auth.admin.getUserById(userId);
+      if (authError && authError.status !== 404) throw authError;
+      if (!authUser?.user) {
+        console.log(`[SUBSCRIPTION-SYNC] skipped ${subscription.id}: owner account no longer exists`);
+        return null;
+      }
+    }
     const { error: insertError } = await admin.from("subscriptions").insert({
       ...row,
       synced_at: retrievedAt,

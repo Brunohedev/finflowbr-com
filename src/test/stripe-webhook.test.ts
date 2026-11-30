@@ -163,6 +163,22 @@ describe("stripe webhook reconciliation", () => {
     expect(deps.complete).toHaveBeenCalledWith("evt_setup_1", "owner-uuid-1", 1);
   });
 
+  it("returns 503 and releases the lease when setup activation is still in progress", async () => {
+    const deps = makeDeps({ activateSetupSession: vi.fn().mockResolvedValue("in_progress") });
+    const result = await processStripeWebhookEvent(
+      {
+        id: "evt_setup_2",
+        type: "checkout.session.completed",
+        created: 1798000000,
+        data: { object: { id: "cs_setup_2", mode: "setup", client_reference_id: "user-1", customer: "cus_1" } },
+      },
+      deps,
+    );
+    expect(result.status).toBe(503);
+    expect(deps.release).toHaveBeenCalledWith("evt_setup_2", "owner-uuid-1", 1, "activation_in_progress", 30);
+    expect(deps.complete).not.toHaveBeenCalled();
+  });
+
   it("retries recent unmapped customer.subscription.created instead of dropping it", async () => {
     const deps = makeDeps({ syncSubscription: vi.fn().mockResolvedValue(null) });
     const recentSec = Math.floor(Date.now() / 1000) - 5;

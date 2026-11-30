@@ -125,7 +125,11 @@ export async function processStripeWebhookEvent(
     } else if (ids.type === "checkout.session.completed") {
       if (ids.sessionMode === "setup") {
         if (ids.sessionId && deps.activateSetupSession) {
-          await deps.activateSetupSession(ids.sessionId);
+          const activation = await deps.activateSetupSession(ids.sessionId);
+          if (activation === "in_progress") {
+            await deps.release(ids.eventId, owner, token, "activation_in_progress", 30);
+            return { status: 503, body: { error: "Activation in progress", retry: true } };
+          }
         }
       } else {
         if (!ids.ownerUserId && ids.customerEmail) {

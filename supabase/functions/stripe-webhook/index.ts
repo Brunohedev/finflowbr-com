@@ -94,18 +94,33 @@ Deno.serve(async (req) => {
     return new Response("Method not allowed", { status: 405 });
   }
 
+  const webhookSecret = (Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "").trim();
+  if (!webhookSecret) {
+    logStep("ERROR", { message: "Webhook secret not configured" });
+    return jsonResponse({ error: "Webhook not configured" }, 500);
+  }
+
+  const stripe = getStripe();
+  const admin = getAdminClient();
+
+  // deno-lint-ignore no-explicit-any
+  let event: any;
   try {
-    const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
-    if (!webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET not set");
-
-    const stripe = getStripe();
-    const admin = getAdminClient();
-
     const body = await req.text();
     const signature = req.headers.get("stripe-signature");
-    if (!signature) throw new Error("No stripe-signature header");
+    if (!signature) throw new Error("missing_signature");
+    event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
+  } catch {
+    logStep("Signature verification failed");
+    return jsonResponse({ error: "Invalid signature" }, 400);
+  }
 
-    const event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
+  if (event.livemode !== true) {
+    logStep("Rejected non-live event", { id: event.id });
+    return jsonResponse({ error: "Live events only" }, 400);
+  }
+
+  try {
     logStep("Event received", { type: event.type, id: event.id });
 
     const outcome = await processStripeWebhookEvent(event, {
@@ -160,7 +175,7 @@ Deno.serve(async (req) => {
       },
       provisionLegacyGuest: async (ids) => await provisionLegacyGuest(stripe, admin, ids),
       syncSubscription: async (subscriptionId) => {
-        const row = await syncSubscription(stripe, admin, subscriptionId);
+        const row = await syncSubscription(stripe, admin, subscriptionId, { requireExistingUser: true });
         if (!row) {
           logStep("Subscription unmapped", { subscriptionId });
           return null;
@@ -177,8 +192,8 @@ Deno.serve(async (req) => {
 
     return jsonResponse(outcome.body, outcome.status);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message });
-    return jsonResponse({ error: message }, 400);
+    const name = error instanceof Error ? error.name : "processing_error";
+    logStep("Processing error", { id: event.id, type: event.type, name });
+    return jsonResponse({ error: "Webhook processing failed" }, 500);
   }
 });
