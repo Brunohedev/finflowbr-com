@@ -115,7 +115,7 @@ const Sucesso = () => {
   const message = checking
     ? "Estamos confirmando sua assinatura. Isso pode levar alguns segundos..."
     : status === "trial"
-    ? "Seus 3 dias grátis (72 horas) começaram. Você não foi cobrado hoje e já pode usar o FinFlow."
+    ? "Seus 3 dias grátis começaram. Você não foi cobrado hoje e já pode usar o FinFlow."
     : status === "expired"
     ? "Esta sessão de checkout expirou antes da conclusão. Volte para os planos para tentar novamente."
     : status === "paid"

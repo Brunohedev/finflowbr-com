@@ -7,7 +7,7 @@ import {
 } from "../_shared/stripeProduction.ts";
 import { BillingDisabledError, getBillingCapabilities, runWithBillingCapability } from "../_shared/billingRollout.ts";
 import {
-  TERMS_VERSION, TRIAL_SECONDS, holdsLiveSubscription, isCountry, renderTerms, storedCurrency,
+  TERMS_VERSION, TRIAL_SECONDS, checkoutNotice, holdsLiveSubscription, isCountry, renderTerms, storedCurrency,
 } from "../_shared/subscriptionState.ts";
 
 const Body = z.object({
@@ -233,7 +233,7 @@ async function handleCheckout(req: Request): Promise<Response> {
       expires_at: expiresAt,
       success_url: `${origin}/sucesso?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/planos`,
-      custom_text: { submit: { message: termsText } },
+      custom_text: { submit: { message: checkoutNotice(consent.data.locale, termsText) } },
       metadata: {
         plan,
         supabase_user_id: user.id,

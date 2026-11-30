@@ -249,8 +249,8 @@ const Pricing = () => {
                   {capabilities.checkoutV2 && !subscription?.subscribed && trialAvailable && (
                     <p className="text-xs font-medium text-primary mt-1">
                       {displayCurrency === "brl"
-                        ? t("3 dias grátis (72h) • R$ 0 hoje para novos assinantes")
-                        : t("3 dias grátis (72h) • $0 hoje para novos assinantes")}
+                        ? t("3 dias grátis • R$ 0 hoje para novos assinantes")
+                        : t("3 dias grátis • $0 hoje para novos assinantes")}
                     </p>
                   )}
                 </div>

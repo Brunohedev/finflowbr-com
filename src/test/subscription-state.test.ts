@@ -141,7 +141,7 @@ describe("production subscription access", () => {
       interval: "month", intervalCount: 6, trialSeconds: TRIAL_SECONDS,
     });
     expect(brlTrial).toContain("R$ 187,86 a cada 6 meses");
-    expect(brlTrial).toContain("3 dias gratuitos (72 horas)");
+    expect(brlTrial).toContain("3 dias gratuitos e nada");
 
     const usdDirect = renderTerms({
       locale: "en", plan: "semestral", currency: "usd", unitAmount: 18786,

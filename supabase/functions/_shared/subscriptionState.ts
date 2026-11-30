@@ -324,31 +324,40 @@ const PLAN_LABEL: Record<TermsLocale, Record<PlanId, string>> = {
   es: { mensal: "Mensual", semestral: "Semestral", anual: "Anual" },
 };
 
+const APPLE_PAY_NOTE: Record<TermsLocale, string> = {
+  pt: "Se usar Apple Pay, a Apple cobra 1,00 pelo serviço. Adicionando o cartão manualmente, nada é cobrado.",
+  en: "If you use Apple Pay, Apple charges 1.00 for the service. Adding your card manually is free of charge.",
+  es: "Si usas Apple Pay, Apple cobra 1,00 por el servicio. Si agregas la tarjeta manualmente, no se cobra nada.",
+};
+
+export function checkoutNotice(locale: TermsLocale, terms: string): string {
+  return `${APPLE_PAY_NOTE[locale]} ${terms}`.slice(0, 1200);
+}
+
 export function renderTerms(t: TermsInput): string {
   const price = formatPrice(t.unitAmount, t.currency);
   const period = describePeriod(t.locale, t.interval, t.intervalCount);
   const label = PLAN_LABEL[t.locale][t.plan];
   const days = t.trialSeconds / 86400;
-  const hours = t.trialSeconds / 3600;
   if (t.locale === "en") {
     return t.trialSeconds > 0
-      ? `${label} plan: ${price} ${period}. You get ${days} free days (${hours} hours) and nothing is charged today. ` +
-        `When the ${hours} hours end, ${price} is charged automatically to the card you provide, and the charge repeats ${period} until you cancel. ` +
+      ? `${label} plan: ${price} ${period}. You get ${days} free days and nothing is charged today. ` +
+        `When the free period ends, ${price} is charged automatically to the card you provide, and the charge repeats ${period} until you cancel. ` +
         `Cancel any time before the free period ends to avoid being charged.`
       : `${label} plan: ${price} ${period}. There is no free period. ` +
         `${price} is charged to the card you provide as soon as the card is confirmed, and the charge repeats ${period} until you cancel.`;
   }
   if (t.locale === "es") {
     return t.trialSeconds > 0
-      ? `Plan ${label}: ${price} ${period}. Tienes ${days} días gratis (${hours} horas) y no se cobra nada hoy. ` +
-        `Al terminar las ${hours} horas, se cobrará ${price} automáticamente en la tarjeta informada, repitiéndose ${period} hasta que canceles. ` +
+      ? `Plan ${label}: ${price} ${period}. Tienes ${days} días gratis y no se cobra nada hoy. ` +
+        `Al terminar el período gratuito, se cobrará ${price} automáticamente en la tarjeta informada, repitiéndose ${period} hasta que canceles. ` +
         `Cancela en cualquier momento antes de que termine el período gratuito para no pagar nada.`
       : `Plan ${label}: ${price} ${period}. No hay período gratuito. ` +
         `Se cobrará ${price} en la tarjeta informada en cuanto sea confirmada, repitiéndose ${period} hasta que canceles.`;
   }
   return t.trialSeconds > 0
-    ? `Plano ${label}: ${price} ${period}. Você tem ${days} dias gratuitos (${hours} horas) e nada é cobrado hoje. ` +
-      `Ao final das ${hours} horas, ${price} será cobrado automaticamente no cartão informado, e a cobrança se repete ${period} até você cancelar. ` +
+    ? `Plano ${label}: ${price} ${period}. Você tem ${days} dias gratuitos e nada é cobrado hoje. ` +
+      `Ao final do período gratuito, ${price} será cobrado automaticamente no cartão informado, e a cobrança se repete ${period} até você cancelar. ` +
       `Cancele a qualquer momento antes do fim do período gratuito para não ser cobrado.`
     : `Plano ${label}: ${price} ${period}. Não há período gratuito. ` +
       `${price} será cobrado no cartão informado assim que o cartão for confirmado, e a cobrança se repete ${period} até você cancelar.`;
