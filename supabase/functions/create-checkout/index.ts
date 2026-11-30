@@ -9,7 +9,7 @@ const corsHeaders = {
 
 const PRICE_MAP: Record<string, string> = {
   mensal: "price_1TFJCqETsKMFlYgf17AWyncm",
-  semestral: "price_1TFJDUETsKMFlYgfTeuJbIcE",
+  semestral: "price_1UhZOyETsKMFlYgfIHeDjBOi",
   anual: "price_1TFJFDETsKMFlYgftrXoLKEq",
 };
 
