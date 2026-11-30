@@ -5,10 +5,14 @@ import type { User, Session } from "@supabase/supabase-js";
 interface SubscriptionInfo {
   subscribed: boolean;
   plan: string | null;
+  currency?: "usd" | "brl" | null;
   subscriptionId: string | null;
   subscriptionEnd: string | null;
   status?: string | null;
   trialEnd?: string | null;
+  trialAvailable?: boolean;
+  needsPaymentUpdate?: boolean;
+  underReview?: boolean;
 }
 
 interface AuthContextType {
@@ -46,10 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSubscription({
         subscribed: data?.subscribed ?? false,
         plan: data?.plan ?? null,
+        currency: data?.currency ?? null,
         subscriptionId: data?.subscription_id ?? null,
         subscriptionEnd: data?.subscription_end ?? null,
         status: data?.status ?? null,
         trialEnd: data?.trial_end ?? null,
+        trialAvailable: data?.trial_available,
+        needsPaymentUpdate: data?.needs_payment_update === true,
+        underReview: data?.under_review === true,
       });
     } catch (err) {
       console.error("Error checking subscription:", err);

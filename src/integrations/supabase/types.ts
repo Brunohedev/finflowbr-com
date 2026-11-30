@@ -77,6 +77,108 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_consents: {
+        Row: {
+          accepted_at: string
+          billing_interval: string
+          checkout_session_id: string | null
+          currency: string
+          id: string
+          interval_count: number
+          plan: string
+          price_id: string
+          stripe_customer_id: string
+          stripe_subscription_id: string | null
+          terms_locale: string
+          terms_text: string
+          terms_version: string
+          trial_seconds: number
+          unit_amount: number
+        }
+        Insert: {
+          accepted_at?: string
+          billing_interval: string
+          checkout_session_id?: string | null
+          currency: string
+          id?: string
+          interval_count: number
+          plan: string
+          price_id: string
+          stripe_customer_id: string
+          stripe_subscription_id?: string | null
+          terms_locale: string
+          terms_text: string
+          terms_version: string
+          trial_seconds: number
+          unit_amount: number
+        }
+        Update: {
+          accepted_at?: string
+          billing_interval?: string
+          checkout_session_id?: string | null
+          currency?: string
+          id?: string
+          interval_count?: number
+          plan?: string
+          price_id?: string
+          stripe_customer_id?: string
+          stripe_subscription_id?: string | null
+          terms_locale?: string
+          terms_text?: string
+          terms_version?: string
+          trial_seconds?: number
+          unit_amount?: number
+        }
+        Relationships: []
+      }
+      billing_regions: {
+        Row: {
+          activation_attempts: number
+          activation_failed_at: string | null
+          activation_review_at: string | null
+          activation_review_reason: string | null
+          activation_session_id: string | null
+          country: string
+          created_at: string
+          currency: string
+          last_card_country: string | null
+          last_mismatch_at: string | null
+          locked_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activation_attempts?: number
+          activation_failed_at?: string | null
+          activation_review_at?: string | null
+          activation_review_reason?: string | null
+          activation_session_id?: string | null
+          country: string
+          created_at?: string
+          currency: string
+          last_card_country?: string | null
+          last_mismatch_at?: string | null
+          locked_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activation_attempts?: number
+          activation_failed_at?: string | null
+          activation_review_at?: string | null
+          activation_review_reason?: string | null
+          activation_session_id?: string | null
+          country?: string
+          created_at?: string
+          currency?: string
+          last_card_country?: string | null
+          last_mismatch_at?: string | null
+          locked_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       budgets: {
         Row: {
           category: string | null
@@ -271,6 +373,7 @@ export type Database = {
           cancel_at: string | null
           cancel_at_period_end: boolean
           created_at: string
+          currency: string | null
           current_period_end: string | null
           id: string
           plan: string | null
@@ -288,6 +391,7 @@ export type Database = {
           cancel_at?: string | null
           cancel_at_period_end?: boolean
           created_at?: string
+          currency?: string | null
           current_period_end?: string | null
           id?: string
           plan?: string | null
@@ -305,6 +409,7 @@ export type Database = {
           cancel_at?: string | null
           cancel_at_period_end?: boolean
           created_at?: string
+          currency?: string | null
           current_period_end?: string | null
           id?: string
           plan?: string | null

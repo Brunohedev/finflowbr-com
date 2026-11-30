@@ -1,64 +1,40 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { grantsAccess, inactiveSubscriptionSnapshot } from "../_shared/subscriptionState.ts";
-import { syncSubscription } from "../_shared/stripeProduction.ts";
+import { type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { type ActivationOutcome, activateFromSession } from "../_shared/activation.ts";
+import {
+  getAdminClient, getStripe, syncCustomerSubscriptions, trialStillAvailable,
+} from "../_shared/stripeProduction.ts";
+import {
+  type SubscriptionRow, accessSnapshot, grantsAccess, holdsLiveSubscription, looksStale,
+} from "../_shared/subscriptionState.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const PRICE_TO_PLAN: Record<string, string> = {
-  "price_1TFJCqETsKMFlYgf17AWyncm": "mensal",
-  "price_1TFJDUETsKMFlYgfTeuJbIcE": "semestral",
-  "price_1TFJFDETsKMFlYgftrXoLKEq": "anual",
-};
+const COLUMNS =
+  "user_id, stripe_customer_id, stripe_subscription_id, status, plan, price_id, currency, trial_end, current_period_end, cancel_at_period_end, cancel_at";
 
-const logStep = (step: string, details?: any) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
+const logStep = (step: string, details?: Record<string, unknown>) => {
+  const detailsStr = details ? ` - ${JSON.stringify(details)}` : "";
   console.log(`[CHECK-SUBSCRIPTION] ${step}${detailsStr}`);
 };
 
-type SubscriptionSnapshot = {
-  subscribed: boolean;
-  plan: string | null;
-  subscriptionId: string | null;
-  subscriptionEnd: string | null;
-  customerId: string | null;
-  status?: string | null;
-  trialEnd?: string | null;
-  cancelAtPeriodEnd?: boolean;
-};
-
-const buildResponseBody = (snapshot: SubscriptionSnapshot) => ({
-  subscribed: snapshot.subscribed,
-  plan: snapshot.plan,
-  subscription_id: snapshot.subscriptionId,
-  subscription_end: snapshot.subscriptionEnd,
-  status: snapshot.status ?? (snapshot.subscribed ? "active" : null),
-  trial_end: snapshot.trialEnd ?? null,
-  cancel_at_period_end: snapshot.cancelAtPeriodEnd ?? false,
-});
-
-const getStoredSnapshot = (user: any): SubscriptionSnapshot => {
-  const appMetadata = user?.app_metadata && typeof user.app_metadata === "object"
-    ? user.app_metadata
-    : {};
-
-  return {
-    subscribed: appMetadata.is_active === true || appMetadata.subscription_status === "active",
-    plan: typeof appMetadata.plan === "string" ? appMetadata.plan : null,
-    subscriptionId: typeof appMetadata.subscription_id === "string" ? appMetadata.subscription_id : null,
-    subscriptionEnd: typeof appMetadata.subscription_end === "string" ? appMetadata.subscription_end : null,
-    customerId: typeof appMetadata.stripe_customer_id === "string" ? appMetadata.stripe_customer_id : null,
-  };
-};
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 const syncSnapshot = async (
-  supabaseClient: ReturnType<typeof createClient>,
+  supabaseClient: SupabaseClient,
+  // deno-lint-ignore no-explicit-any
   user: any,
-  snapshot: SubscriptionSnapshot,
+  snapshot: {
+    subscribed: boolean;
+    plan: string | null;
+    subscriptionId: string | null;
+    subscriptionEnd: string | null;
+    customerId: string | null;
+  },
 ) => {
   const nextAppMetadata = {
     ...(user.app_metadata ?? {}),
@@ -102,31 +78,19 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-    { auth: { persistSession: false } }
-  );
+  const admin = getAdminClient();
 
   try {
-    logStep("Function started");
-
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
-
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No authorization header provided");
+    if (!authHeader) return json({ error: "Not authenticated" }, 401);
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError) throw new Error(`Authentication error: ${userError.message}`);
-    const user = userData.user;
-    if (!user?.email) throw new Error("User not authenticated or email not available");
-    logStep("User authenticated", { userId: user.id, email: user.email });
+    const { data: userData, error: userError } = await admin.auth.getUser(token);
+    const user = userData?.user;
+    if (userError || !user?.email) return json({ error: "Not authenticated" }, 401);
 
-    // ── Check user_entitlements table FIRST ──
-    // If user has "unlimited" access (admin invite / magic link), grant immediate access
-    const { data: entitlements } = await supabaseClient
+    // 1. Admin / manual unlimited entitlement grants immediate access without Stripe.
+    const { data: entitlements } = await admin
       .from("user_entitlements")
       .select("access_type, source")
       .eq("user_id", user.id)
@@ -134,140 +98,121 @@ serve(async (req) => {
       .limit(1);
 
     if (entitlements && entitlements.length > 0) {
-      logStep("User has unlimited entitlement, granting access", {
-        userId: user.id,
-        source: entitlements[0].source,
-      });
-
-      const snapshot: SubscriptionSnapshot = {
+      await syncSnapshot(admin, user, {
         subscribed: true,
         plan: "unlimited",
         subscriptionId: null,
         subscriptionEnd: null,
         customerId: null,
-      };
-
-      // Sync to app_metadata so fallback also works
-      await syncSnapshot(supabaseClient, user, snapshot);
-
-      return new Response(JSON.stringify(buildResponseBody(snapshot)), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
       });
-    }
-
-    logStep("No unlimited entitlement found, checking Stripe");
-
-    // ── Existing Stripe logic ──
-    const storedSnapshot = getStoredSnapshot(user);
-    logStep("Stored access metadata loaded", {
-      userId: user.id,
-      subscribed: storedSnapshot.subscribed,
-      plan: storedSnapshot.plan,
-      customerId: storedSnapshot.customerId,
-    });
-
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const { data: localBinding } = await supabaseClient
-      .from("subscriptions")
-      .select("stripe_customer_id")
-      .eq("user_id", user.id)
-      .limit(1)
-      .maybeSingle();
-
-    let customerId = localBinding?.stripe_customer_id ?? storedSnapshot.customerId;
-
-    if (!customerId) {
-      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-      customerId = customers.data[0]?.id ?? null;
-    }
-
-    if (!customerId) {
-      logStep("No Stripe customer found; stored metadata cannot grant access", { userId: user.id });
-      const snapshot = inactiveSubscriptionSnapshot(null);
-      await syncSnapshot(supabaseClient, user, snapshot);
-      return new Response(JSON.stringify(buildResponseBody(snapshot)), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      });
-    }
-
-    logStep("Found Stripe customer", { customerId });
-
-    const subscriptions = await stripe.subscriptions.list({
-      customer: customerId,
-      status: "all",
-      limit: 10,
-    });
-
-    const activeSubscription = subscriptions.data.find((subscription) => grantsAccess(subscription.status));
-
-    if (activeSubscription) {
-      let subscriptionEnd: string | null = null;
-      let trialEnd: string | null = null;
-      try {
-        const itemPeriodEnd = activeSubscription.items?.data?.[0]?.current_period_end;
-        if (typeof activeSubscription.trial_end === "number" && activeSubscription.trial_end > 0) {
-          trialEnd = new Date(activeSubscription.trial_end * 1000).toISOString();
-        }
-        const endTs = activeSubscription.status === "trialing"
-          ? (activeSubscription.trial_end ?? activeSubscription.current_period_end ?? itemPeriodEnd)
-          : (activeSubscription.current_period_end ?? itemPeriodEnd);
-        if (typeof endTs === "number" && endTs > 0) {
-          subscriptionEnd = new Date(endTs * 1000).toISOString();
-        }
-      } catch {
-        logStep("Failed to parse current_period_end", { value: activeSubscription.current_period_end });
-      }
-
-      const snapshot: SubscriptionSnapshot = {
+      return json({
         subscribed: true,
-        plan: PRICE_TO_PLAN[activeSubscription.items.data[0]?.price.id] || storedSnapshot.plan || "unknown",
-        subscriptionId: activeSubscription.id,
-        subscriptionEnd,
-        customerId,
-        status: activeSubscription.status,
-        trialEnd,
-        cancelAtPeriodEnd: activeSubscription.cancel_at_period_end === true || activeSubscription.cancel_at !== null,
-      };
-
-      logStep("Active subscription found", {
-        subscriptionId: snapshot.subscriptionId,
-        plan: snapshot.plan,
-        status: snapshot.status,
-        endDate: snapshot.subscriptionEnd,
-      });
-
-      await syncSnapshot(supabaseClient, user, snapshot);
-      await syncSubscription(stripe, supabaseClient, activeSubscription.id).catch((err) =>
-        logStep("Local subscription mirror skipped", { message: err instanceof Error ? err.message : String(err) })
-      );
-
-      return new Response(JSON.stringify(buildResponseBody(snapshot)), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
+        plan: "unlimited",
+        status: "unlimited",
+        currency: null,
+        subscription_id: null,
+        subscription_end: null,
+        trial_end: null,
+        cancel_at_period_end: false,
+        needs_payment_update: false,
+        trial_available: false,
+        region: null,
+        activation: null,
+        under_review: false,
       });
     }
 
-    logStep("No active Stripe subscription found; stored metadata cannot grant access", {
-      userId: user.id,
-      customerId,
-      previouslyMarkedActive: storedSnapshot.subscribed,
+    // 2. Stored Stripe subscription mirror decides access; metadata never grants paid access.
+    const readRows = async () => {
+      const { data, error } = await admin.from("subscriptions").select(COLUMNS).eq("user_id", user.id);
+      if (error) throw error;
+      return (data ?? []) as SubscriptionRow[];
+    };
+    const readRegion = async () => {
+      const { data, error } = await admin.from("billing_regions")
+        .select("country, currency, locked_at, activation_session_id, activation_review_at, last_mismatch_at")
+        .eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      return data;
+    };
+
+    let rows = await readRows();
+    let region = await readRegion();
+    let activation: ActivationOutcome | "error" | null = null;
+
+    // 2b. Settle a finished card-setup screen if webhook has not completed yet.
+    if (region?.activation_session_id && !rows.some((r) => holdsLiveSubscription(r.status))) {
+      try {
+        activation = await activateFromSession(getStripe(), admin, region.activation_session_id);
+      } catch (activationError) {
+        activation = "error";
+        logStep("Activation failed", {
+          message: activationError instanceof Error ? activationError.message : String(activationError),
+        });
+      }
+      rows = await readRows();
+      region = await readRegion();
+    }
+
+    // 3. Missing, inactive or period-ended state is re-read live from Stripe before answering.
+    if (looksStale(rows, Date.now())) {
+      try {
+        const stripe = getStripe();
+        const customerIds = new Set(rows.map((r) => r.stripe_customer_id));
+        const metaCustomer = typeof user.app_metadata?.stripe_customer_id === "string"
+          ? user.app_metadata.stripe_customer_id
+          : null;
+        if (metaCustomer) customerIds.add(metaCustomer);
+        if (customerIds.size === 0) {
+          const { data: candidates } = await stripe.customers.list({ email: user.email, limit: 20 });
+          for (const candidate of candidates) {
+            if (candidate.metadata?.supabase_user_id === user.id) customerIds.add(candidate.id);
+          }
+        }
+        for (const customerId of customerIds) {
+          await syncCustomerSubscriptions(stripe, admin, customerId);
+        }
+        rows = await readRows();
+      } catch (syncError) {
+        logStep("Stripe re-read failed", {
+          message: syncError instanceof Error ? syncError.message : String(syncError),
+        });
+      }
+      rows = rows.map((r) => (grantsAccess(r.status) && looksStale([r], Date.now()) ? { ...r, status: "unconfirmed" } : r));
+    }
+
+    const trialAvailable = await trialStillAvailable(admin, user.id, user.email);
+    const snapshot = accessSnapshot(rows);
+    const primaryCustomerId = rows.find((r) => r.stripe_subscription_id === snapshot.subscription_id)?.stripe_customer_id
+      ?? rows[0]?.stripe_customer_id
+      ?? (typeof user.app_metadata?.stripe_customer_id === "string" ? user.app_metadata.stripe_customer_id : null);
+
+    await syncSnapshot(admin, user, {
+      subscribed: snapshot.subscribed,
+      plan: snapshot.plan,
+      subscriptionId: snapshot.subscription_id,
+      subscriptionEnd: snapshot.subscription_end,
+      customerId: primaryCustomerId,
     });
 
-    const snapshot = inactiveSubscriptionSnapshot(customerId);
-    await syncSnapshot(supabaseClient, user, snapshot);
-
-    return new Response(JSON.stringify(buildResponseBody(snapshot)), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
+    return json({
+      ...snapshot,
+      trial_available: trialAvailable,
+      region: region
+        ? {
+          country: region.country,
+          currency: region.currency,
+          locked: region.locked_at !== null,
+          pending: region.activation_session_id !== null,
+          last_mismatch_at: region.last_mismatch_at,
+        }
+        : null,
+      activation,
+      under_review: Boolean(region?.activation_review_at),
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    return json({ error: "Could not check subscription" }, 500);
   }
 });

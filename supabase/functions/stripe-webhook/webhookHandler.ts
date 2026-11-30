@@ -4,6 +4,8 @@ export const SUPPORTED_WEBHOOK_EVENTS = [
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
+  "customer.subscription.paused",
+  "customer.subscription.resumed",
   "customer.subscription.trial_will_end",
   "invoice.paid",
   "invoice.payment_failed",
@@ -16,6 +18,7 @@ export type WebhookIdentifiers = {
   customerId: string | null;
   subscriptionId: string | null;
   sessionId: string | null;
+  sessionMode: string | null;
   ownerUserId: string | null;
   customerEmail: string | null;
   plan: string | null;
@@ -40,12 +43,14 @@ export function extractWebhookIdentifiers(event: any): WebhookIdentifiers {
   let customerId = asId(obj.customer);
   let subscriptionId: string | null = null;
   let sessionId: string | null = null;
+  let sessionMode: string | null = null;
   let ownerUserId: string | null = null;
   let customerEmail: string | null = null;
   let plan: string | null = null;
 
   if (type.startsWith("checkout.session.")) {
     sessionId = asId(obj.id);
+    sessionMode = typeof obj.mode === "string" ? obj.mode : null;
     subscriptionId = asId(obj.subscription);
     ownerUserId = typeof obj.client_reference_id === "string" && obj.client_reference_id
       ? obj.client_reference_id
@@ -72,6 +77,7 @@ export function extractWebhookIdentifiers(event: any): WebhookIdentifiers {
     customerId,
     subscriptionId,
     sessionId,
+    sessionMode,
     ownerUserId,
     customerEmail,
     plan,
@@ -84,6 +90,7 @@ export type WebhookDependencies = {
   complete: (eventId: string, owner: string, token: number) => Promise<boolean>;
   release: (eventId: string, owner: string, token: number, errorCode: string, retrySeconds: number) => Promise<boolean>;
   releaseExpiredSession: (sessionId: string) => Promise<void>;
+  activateSetupSession?: (sessionId: string) => Promise<string>;
   provisionLegacyGuest: (ids: WebhookIdentifiers) => Promise<string | null>;
   syncSubscription: (subscriptionId: string) => Promise<{ userId: string } | null>;
   generateOwnerId?: () => string;
@@ -116,11 +123,17 @@ export async function processStripeWebhookEvent(
     if (ids.type === "checkout.session.expired") {
       if (ids.sessionId) await deps.releaseExpiredSession(ids.sessionId);
     } else if (ids.type === "checkout.session.completed") {
-      if (!ids.ownerUserId && ids.customerEmail) {
-        await deps.provisionLegacyGuest(ids);
-      }
-      if (ids.subscriptionId) {
-        await deps.syncSubscription(ids.subscriptionId);
+      if (ids.sessionMode === "setup") {
+        if (ids.sessionId && deps.activateSetupSession) {
+          await deps.activateSetupSession(ids.sessionId);
+        }
+      } else {
+        if (!ids.ownerUserId && ids.customerEmail) {
+          await deps.provisionLegacyGuest(ids);
+        }
+        if (ids.subscriptionId) {
+          await deps.syncSubscription(ids.subscriptionId);
+        }
       }
     } else if (ids.type.startsWith("customer.subscription.") || ids.type.startsWith("invoice.")) {
       if (ids.subscriptionId) {

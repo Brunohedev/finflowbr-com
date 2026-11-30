@@ -3,16 +3,25 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/i18n/LanguageContext";
 import { fetchBillingCapabilities } from "@/lib/billingCapabilities";
+import { type ActivationView, checkoutMessage, readActivation } from "@/lib/billingDisplay";
 
 const SESSION_ID_RE = /^cs_[A-Za-z0-9_]+$/;
 
-type ConfirmationState = "checking" | "trial" | "paid" | "expired" | "fallback";
+type ConfirmationState = "checking" | "trial" | "paid" | "expired" | "country_mismatch" | "card_refused" | "under_review" | "fallback";
+
+const FAILURE_CODE: Partial<Record<ActivationView, string>> = {
+  country_mismatch: "card_country_mismatch",
+  card_refused: "card_invalid",
+  under_review: "under_review",
+};
 
 const Sucesso = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isAuthenticated, isLoading, checkSubscription } = useAuth();
+  const { t } = useLanguage();
   const [status, setStatus] = useState<ConfirmationState>("fallback");
   const rawSessionId = searchParams.get("session_id") ?? "";
   const sessionId = SESSION_ID_RE.test(rawSessionId) ? rawSessionId : null;
@@ -32,17 +41,24 @@ const Sucesso = () => {
             body: { session_id: sessionId },
           });
           if (cancelled) return;
-          if (!error && data?.subscribed) {
-            await checkSubscription();
-            if (!cancelled) {
-              setStatus(data.trial_started ? "trial" : "paid");
-              setTimeout(() => { if (!cancelled) navigate("/app", { replace: true }); }, 1200);
-            }
-            return;
-          }
           if (data?.code === "CHECKOUT_EXPIRED") {
             setStatus("expired");
             return;
+          }
+          if (!error && data) {
+            const view = readActivation(data, Date.now());
+            if (view === "open") {
+              await checkSubscription();
+              if (!cancelled) {
+                setStatus(data.trial_started || data.status === "trialing" ? "trial" : "paid");
+                setTimeout(() => { if (!cancelled) navigate("/app", { replace: true }); }, 1200);
+              }
+              return;
+            }
+            if (view !== "waiting") {
+              setStatus(view);
+              return;
+            }
           }
           await new Promise((r) => setTimeout(r, 2000));
         }
@@ -52,9 +68,15 @@ const Sucesso = () => {
 
       for (let i = 0; i < 20 && !cancelled; i++) {
         const { data } = await supabase.functions.invoke("check-subscription", { body: null });
-        if (data?.subscribed) {
+        if (cancelled) return;
+        const view = readActivation(data, Date.now());
+        if (view === "open") {
           await checkSubscription();
           if (!cancelled) navigate("/app", { replace: true });
+          return;
+        }
+        if (view !== "waiting") {
+          setStatus(view);
           return;
         }
         await new Promise((r) => setTimeout(r, 3000));
@@ -68,6 +90,21 @@ const Sucesso = () => {
   }, [isAuthenticated, isLoading, navigate, sessionId, checkSubscription]);
 
   const checking = status === "checking";
+  const isFailure = status === "country_mismatch" || status === "card_refused" || status === "under_review";
+  if (isFailure) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="text-center max-w-md space-y-6">
+          <h1 className="text-2xl font-bold text-foreground">{t(checkoutMessage(FAILURE_CODE[status]))}</h1>
+          {status !== "under_review" && (
+            <p className="text-muted-foreground">{t("Nada foi cobrado. Você pode tentar de novo na tela de planos.")}</p>
+          )}
+          <Button onClick={() => navigate("/planos")} className="w-full">{t("Voltar aos planos")}</Button>
+        </div>
+      </div>
+    );
+  }
+
   const title = status === "trial"
     ? "Teste grátis ativado! 🎉"
     : status === "expired"

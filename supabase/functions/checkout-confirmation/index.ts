@@ -1,10 +1,13 @@
 import { z } from "npm:zod@3.23.8";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { activateFromSession, releaseExpiredSession } from "../_shared/activation.ts";
 import { getAdminClient, getStripe, syncSubscription } from "../_shared/stripeProduction.ts";
 import { BillingDisabledError, getBillingCapabilities, runWithBillingCapability } from "../_shared/billingRollout.ts";
-import { accessSnapshot } from "../_shared/subscriptionState.ts";
+import { accessSnapshot, type SubscriptionRow } from "../_shared/subscriptionState.ts";
 
 const Body = z.object({ session_id: z.string().regex(/^cs_[A-Za-z0-9_]+$/).max(255) });
+const SUB_COLUMNS =
+  "user_id, stripe_customer_id, stripe_subscription_id, status, plan, price_id, currency, trial_end, current_period_end, cancel_at_period_end, cancel_at";
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -25,12 +28,41 @@ async function confirmCheckout(req: Request): Promise<Response> {
   if (ownerId !== user.id) return json({ error: "Session does not belong to this user", code: "SESSION_OWNER_MISMATCH" }, 403);
 
   if (session.status === "expired") {
-    await admin.from("trial_reservations").update({ status: "released", released_at: new Date().toISOString() })
-      .eq("checkout_session_id", session.id).eq("status", "reserved");
+    await releaseExpiredSession(stripe, admin, session.id);
     return json({ error: "Checkout expired", code: "CHECKOUT_EXPIRED" }, 409);
   }
   if (session.status !== "complete") {
     return json({ error: "Checkout is not complete", code: "CHECKOUT_NOT_COMPLETE" }, 409);
+  }
+
+  if (session.mode === "setup") {
+    const activation = await activateFromSession(stripe, admin, session.id);
+    const [{ data: rows, error: rowsError }, { data: region, error: regionError }] = await Promise.all([
+      admin.from("subscriptions").select(SUB_COLUMNS).eq("user_id", user.id),
+      admin.from("billing_regions")
+        .select("country, currency, locked_at, activation_session_id, activation_review_at, last_mismatch_at")
+        .eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (rowsError) throw rowsError;
+    if (regionError) throw regionError;
+    const snapshot = accessSnapshot((rows ?? []) as SubscriptionRow[]);
+    return json({
+      ...snapshot,
+      checkout_status: session.status,
+      activation,
+      under_review: Boolean(region?.activation_review_at),
+      region: region
+        ? {
+          country: region.country,
+          currency: region.currency,
+          locked: region.locked_at !== null,
+          pending: region.activation_session_id !== null,
+          last_mismatch_at: region.last_mismatch_at,
+        }
+        : null,
+      trial_started: snapshot.status === "trialing",
+      payment_received: snapshot.status === "active",
+    });
   }
 
   const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;

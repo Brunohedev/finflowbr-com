@@ -1,5 +1,6 @@
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { activateFromSession, releaseExpiredSession } from "../_shared/activation.ts";
 import { getAdminClient, getStripe, syncSubscription } from "../_shared/stripeProduction.ts";
 import { grantsAccess, type SubscriptionRow } from "../_shared/subscriptionState.ts";
 import { processStripeWebhookEvent, type WebhookIdentifiers } from "./webhookHandler.ts";
@@ -149,12 +150,13 @@ Deno.serve(async (req) => {
         return Boolean(data);
       },
       releaseExpiredSession: async (sessionId) => {
-        const { error } = await admin.from("trial_reservations")
-          .update({ status: "released", released_at: new Date().toISOString() })
-          .eq("checkout_session_id", sessionId)
-          .eq("status", "reserved");
-        if (error) throw error;
-        logStep("Expired checkout reservation released", { sessionId });
+        const released = await releaseExpiredSession(stripe, admin, sessionId);
+        logStep("Expired checkout handled", { sessionId, released });
+      },
+      activateSetupSession: async (sessionId) => {
+        const outcome = await activateFromSession(stripe, admin, sessionId);
+        logStep("Card setup checkout handled", { sessionId, outcome });
+        return outcome;
       },
       provisionLegacyGuest: async (ids) => await provisionLegacyGuest(stripe, admin, ids),
       syncSubscription: async (subscriptionId) => {

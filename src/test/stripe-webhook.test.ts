@@ -11,6 +11,7 @@ const makeDeps = (overrides: Partial<WebhookDependencies> = {}): WebhookDependen
   complete: vi.fn().mockResolvedValue(true),
   release: vi.fn().mockResolvedValue(true),
   releaseExpiredSession: vi.fn().mockResolvedValue(undefined),
+  activateSetupSession: vi.fn().mockResolvedValue("activated"),
   provisionLegacyGuest: vi.fn().mockResolvedValue("legacy-user-1"),
   syncSubscription: vi.fn().mockResolvedValue({ userId: "user-1" }),
   generateOwnerId: () => "owner-uuid-1",
@@ -134,6 +135,32 @@ describe("stripe webhook reconciliation", () => {
     expect(deps.provisionLegacyGuest).toHaveBeenCalledTimes(1);
     expect(deps.syncSubscription).toHaveBeenCalledWith("sub_legacy");
     expect(deps.complete).toHaveBeenCalledWith("evt_legacy", "owner-uuid-1", 1);
+  });
+
+  it("activates setup-mode checkout sessions without legacy guest provisioning", async () => {
+    const deps = makeDeps();
+    const result = await processStripeWebhookEvent(
+      {
+        id: "evt_setup_1",
+        type: "checkout.session.completed",
+        created: 1798000000,
+        data: {
+          object: {
+            id: "cs_setup_1",
+            mode: "setup",
+            client_reference_id: "user-1",
+            customer: "cus_1",
+            metadata: { plan: "mensal", currency: "brl" },
+          },
+        },
+      },
+      deps,
+    );
+    expect(result.status).toBe(200);
+    expect(deps.activateSetupSession).toHaveBeenCalledWith("cs_setup_1");
+    expect(deps.provisionLegacyGuest).not.toHaveBeenCalled();
+    expect(deps.syncSubscription).not.toHaveBeenCalled();
+    expect(deps.complete).toHaveBeenCalledWith("evt_setup_1", "owner-uuid-1", 1);
   });
 
   it("retries recent unmapped customer.subscription.created instead of dropping it", async () => {

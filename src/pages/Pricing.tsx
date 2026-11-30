@@ -12,14 +12,16 @@ import {
   fetchBillingCapabilities,
   type ClientBillingCapabilities,
 } from "@/lib/billingCapabilities";
+import { useBillingCheckout } from "@/hooks/useBillingCheckout";
+import { RegionNotice } from "@/components/billing/RegionNotice";
+import { ConsentDialog } from "@/components/billing/ConsentDialog";
+import { PLAN_PRICES, checkoutMessage, currencyForDisplay } from "@/lib/billingDisplay";
 
 interface Plan {
   id: string;
   name: string;
-  price: string;
   period: string;
   description: string;
-  checkoutUrl: string;
   features: string[];
   popular?: boolean;
 }
@@ -28,10 +30,8 @@ const PLANS: Plan[] = [
   {
     id: "mensal",
     name: "Mensal",
-    price: "$29.90",
     period: "/mês",
     description: "Ideal para começar",
-    checkoutUrl: "https://buy.stripe.com/fZueVd6KcfL0aW5alC4Ja03",
     features: [
       "Controle completo de gastos",
       "Categorias personalizáveis",
@@ -43,11 +43,9 @@ const PLANS: Plan[] = [
   {
     id: "semestral",
     name: "Semestral",
-    price: "$187.86",
     period: "/6 meses",
     description: "Economia de ~5%",
     popular: true,
-    checkoutUrl: "https://buy.stripe.com/00waEXfgIcyOc09dxO4Ja04",
     features: [
       "Features do plano Mensal + Semestral integradas",
       "Economia em relação ao mensal",
@@ -59,10 +57,8 @@ const PLANS: Plan[] = [
   {
     id: "anual",
     name: "Anual",
-    price: "$299.04",
     period: "/ano",
     description: "Melhor custo-benefício",
-    checkoutUrl: "https://buy.stripe.com/aFaeVd4C46aqc09gK04Ja05",
     features: [
       "Todas as funcionalidades integradas",
       "Maior economia",
@@ -74,12 +70,13 @@ const PLANS: Plan[] = [
 ];
 
 const Pricing = () => {
-  const { isAuthenticated, isLoading, subscription, checkSubscription, logout } = useAuth();
+  const { isAuthenticated, isLoading, subscription, checkSubscription, logout, user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<ClientBillingCapabilities>(DEFAULT_BILLING_CAPABILITIES);
   const [capabilitiesLoading, setCapabilitiesLoading] = useState(true);
   const { t } = useLanguage();
+  const billing = useBillingCheckout(isAuthenticated ? user?.id : undefined);
 
   useEffect(() => {
     let active = true;
@@ -101,51 +98,69 @@ const Pricing = () => {
     );
   }
 
+  const displayCurrency = currencyForDisplay(billing.region);
+  const prices = PLAN_PRICES[displayCurrency];
+  const trialAvailable = subscription?.trialAvailable !== false;
+  const showRegion = capabilities.checkoutV2 && !subscription?.subscribed && !subscription?.needsPaymentUpdate;
+  const controlsLocked = capabilitiesLoading || (capabilities.checkoutV2 && billing.regionLoading);
+
+  const handleUseUsd = async () => {
+    try {
+      const result = await billing.useUsd();
+      if (result?.code) toast.info(t(checkoutMessage(result.code)));
+    } catch (err) {
+      console.error("[Pricing] Region error:", err);
+      toast.error(t("Não foi possível definir o preço. Tente novamente."));
+    }
+  };
+
   const handleSubscribe = async (planId: string, skipTrial = false) => {
-    if (capabilitiesLoading) return;
-    if (capabilities.checkoutV2 && !isAuthenticated) {
-      navigate("/login?mode=register&next=/planos");
+    if (controlsLocked) return;
+    if (capabilities.checkoutV2) {
+      if (!isAuthenticated) {
+        navigate("/login?mode=register&next=/planos");
+        return;
+      }
+      if (!billing.region) {
+        toast.info(t(checkoutMessage("region_required")));
+        return;
+      }
+      const code = await billing.requestQuote(planId, skipTrial);
+      if (code) toast.info(t(checkoutMessage(code)));
       return;
     }
 
     const loadingKey = `${planId}:${skipTrial ? "direct" : "trial"}`;
     setLoading(loadingKey);
     try {
-      const { data, error } = capabilities.checkoutV2
-        ? await supabase.functions.invoke("create-checkout-v2", {
-            body: {
-              plan: planId,
-              request_id: crypto.randomUUID(),
-              ...(skipTrial ? { skip_trial: true } : {}),
-            },
-          })
-        : await supabase.functions.invoke("create-checkout", {
-            body: { plan: planId },
-          });
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: { plan: planId },
+      });
 
       if (error) throw error;
       if (data?.url) {
         window.location.href = data.url;
         return;
       }
-      if (data?.code === "already_subscribed" || data?.code === "checkout_already_completed") {
-        await checkSubscription();
-        toast.success(t("Sua assinatura já está ativa."));
-        navigate("/app", { replace: true });
-        return;
-      }
-      if (data?.code === "checkout_in_progress") {
-        toast.info(t("Já existe um checkout em andamento. Aguarde alguns instantes e tente novamente."));
-        return;
-      } else {
-        toast.error(t("Não foi possível iniciar o checkout. Tente novamente."));
-      }
+      toast.error(t("Não foi possível iniciar o checkout. Tente novamente."));
     } catch (err: any) {
       console.error("[Pricing] Checkout error:", err);
       toast.error(t("Não foi possível iniciar o checkout. Tente novamente."));
     } finally {
       setLoading(null);
     }
+  };
+
+  const handleConfirm = async () => {
+    const code = await billing.confirmQuote();
+    if (!code) return;
+    if (code === "already_subscribed" || code === "checkout_already_completed") {
+      await checkSubscription();
+      toast.success(t("Sua assinatura já está ativa."));
+      navigate("/app", { replace: true });
+      return;
+    }
+    toast.info(t(checkoutMessage(code)));
   };
 
   const handleManageSubscription = async () => {
@@ -174,6 +189,27 @@ const Pricing = () => {
               : "Tenha controle total das suas finanças pessoais"}
           </p>
         </div>
+
+        {showRegion && billing.region && (
+          <RegionNotice
+            region={billing.region}
+            canSwitch={isAuthenticated}
+            busy={billing.savingRegion}
+            onUseUsd={handleUseUsd}
+          />
+        )}
+
+        {subscription?.needsPaymentUpdate && (
+          <div className="mb-8 p-4 rounded-xl border border-destructive/40 bg-destructive/5 text-center">
+            <p className="text-sm text-foreground">
+              {t("Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para voltar a usar o FinFlow.")}
+            </p>
+            <Button size="sm" className="mt-2" onClick={handleManageSubscription} disabled={loading === "portal"}>
+              {loading === "portal" ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+              {t("Atualizar cartão")}
+            </Button>
+          </div>
+        )}
 
         {subscription?.subscribed && (
           <div className="mb-8 p-4 rounded-xl border border-primary/30 bg-primary/5 text-center">
@@ -229,11 +265,13 @@ const Pricing = () => {
                 </div>
 
                 <div className="mb-6">
-                  <span className="text-3xl font-bold text-foreground">{plan.price}</span>
+                  <span className="text-3xl font-bold text-foreground">{prices[plan.id]}</span>
                   <span className="text-muted-foreground text-sm">{plan.period}</span>
-                  {capabilities.checkoutV2 && !subscription?.subscribed && (
+                  {capabilities.checkoutV2 && !subscription?.subscribed && trialAvailable && (
                     <p className="text-xs font-medium text-primary mt-1">
-                      {t("3 dias grátis (72h) • $0 hoje para novos assinantes")}
+                      {displayCurrency === "brl"
+                        ? t("3 dias grátis (72h) • R$ 0 hoje para novos assinantes")
+                        : t("3 dias grátis (72h) • $0 hoje para novos assinantes")}
                     </p>
                   )}
                 </div>
@@ -255,29 +293,31 @@ const Pricing = () => {
                   >
                     Plano atual
                   </Button>
-                ) : capabilities.checkoutV2 && !capabilitiesLoading ? (
+                ) : capabilities.checkoutV2 && !controlsLocked ? (
                   <div className="space-y-2">
+                    {trialAvailable && (
+                      <Button
+                        className="w-full"
+                        variant={plan.popular ? "default" : "outline"}
+                        onClick={() => handleSubscribe(plan.id, false)}
+                        disabled={billing.busyKey !== null || billing.confirming}
+                      >
+                        {billing.busyKey === `${plan.id}:trial` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                        {billing.busyKey === `${plan.id}:trial`
+                          ? t("Carregando...")
+                          : isAuthenticated
+                          ? t("Começar 3 dias grátis")
+                          : t("Criar conta e testar grátis")}
+                      </Button>
+                    )}
                     <Button
                       className="w-full"
-                      variant={plan.popular ? "default" : "outline"}
-                      onClick={() => handleSubscribe(plan.id, false)}
-                      disabled={loading !== null}
-                    >
-                      {loading === `${plan.id}:trial` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
-                      {loading === `${plan.id}:trial`
-                        ? "Redirecionando..."
-                        : isAuthenticated
-                        ? t("Começar 3 dias grátis")
-                        : t("Criar conta e testar grátis")}
-                    </Button>
-                    <Button
-                      className="w-full"
-                      variant={plan.popular ? "outline" : "secondary"}
+                      variant={trialAvailable ? (plan.popular ? "outline" : "secondary") : (plan.popular ? "default" : "outline")}
                       onClick={() => handleSubscribe(plan.id, true)}
-                      disabled={loading !== null}
+                      disabled={billing.busyKey !== null || billing.confirming}
                     >
-                      {loading === `${plan.id}:direct` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
-                      {loading === `${plan.id}:direct` ? "Redirecionando..." : t("Assinar agora")}
+                      {billing.busyKey === `${plan.id}:direct` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                      {billing.busyKey === `${plan.id}:direct` ? t("Carregando...") : t("Assinar agora")}
                     </Button>
                   </div>
                 ) : (
@@ -285,12 +325,12 @@ const Pricing = () => {
                     className="w-full"
                     variant={plan.popular ? "default" : "outline"}
                     onClick={() => handleSubscribe(plan.id, false)}
-                    disabled={capabilitiesLoading || loading !== null}
+                    disabled={controlsLocked || loading !== null}
                   >
-                    {capabilitiesLoading || loading === `${plan.id}:trial` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                    {controlsLocked || loading === `${plan.id}:trial` ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
                     {loading === `${plan.id}:trial`
                       ? "Redirecionando..."
-                      : capabilitiesLoading
+                      : controlsLocked
                       ? t("Carregando...")
                       : "Assinar"}
                   </Button>
@@ -313,6 +353,12 @@ const Pricing = () => {
           </Button>
         </div>
       </div>
+      <ConsentDialog
+        quote={billing.quote}
+        confirming={billing.confirming}
+        onConfirm={handleConfirm}
+        onClose={billing.closeQuote}
+      />
     </div>
   );
 };
