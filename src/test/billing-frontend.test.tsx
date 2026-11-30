@@ -183,16 +183,14 @@ describe("gated billing frontend flows", () => {
     );
   });
 
-  it("lets Brazilian users switch to USD when using a foreign card", async () => {
+  it("displays BRL or USD prices automatically by country without showing a region notice banner", async () => {
     mocks.isAuthenticated = true;
-    mocks.invoke.mockImplementation(async (name: string, options?: { body?: { action?: string } }) => {
+    mocks.invoke.mockImplementation(async (name: string) => {
       if (name === "billing-capabilities") {
         return { data: { checkout_v2: true, checkout_confirmation: true, account_deletion_with_cancellation: true, trial_seconds: 259200 }, error: null };
       }
       if (name === "billing-region") {
-        return options?.body?.action === "use_usd"
-          ? { data: { region: { country: "US", currency: "usd", locked: false } }, error: null }
-          : { data: { region: { country: "BR", currency: "brl", locked: false } }, error: null };
+        return { data: { region: { country: "BR", currency: "brl", locked: false } }, error: null };
       }
       return { data: null, error: null };
     });
@@ -204,8 +202,8 @@ describe("gated billing frontend flows", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("R$ 29,90")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Meu cartão é de outro país: pagar em dólares" }));
-    expect(await screen.findByText("$29.90")).toBeInTheDocument();
+    expect(screen.queryByText("Preço em reais (R$)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Preço em dólares (US$)")).not.toBeInTheDocument();
   });
 
   it("confirms 72h trial start on /sucesso via checkout-confirmation", async () => {

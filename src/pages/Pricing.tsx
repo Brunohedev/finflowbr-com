@@ -13,7 +13,6 @@ import {
   type ClientBillingCapabilities,
 } from "@/lib/billingCapabilities";
 import { useBillingCheckout } from "@/hooks/useBillingCheckout";
-import { RegionNotice } from "@/components/billing/RegionNotice";
 import { ConsentDialog } from "@/components/billing/ConsentDialog";
 import { PLAN_PRICES, checkoutMessage, currencyForDisplay } from "@/lib/billingDisplay";
 
@@ -101,18 +100,7 @@ const Pricing = () => {
   const displayCurrency = currencyForDisplay(billing.region);
   const prices = PLAN_PRICES[displayCurrency];
   const trialAvailable = subscription?.trialAvailable !== false;
-  const showRegion = capabilities.checkoutV2 && !subscription?.subscribed && !subscription?.needsPaymentUpdate;
   const controlsLocked = capabilitiesLoading || (capabilities.checkoutV2 && billing.regionLoading);
-
-  const handleUseUsd = async () => {
-    try {
-      const result = await billing.useUsd();
-      if (result?.code) toast.info(t(checkoutMessage(result.code)));
-    } catch (err) {
-      console.error("[Pricing] Region error:", err);
-      toast.error(t("Não foi possível definir o preço. Tente novamente."));
-    }
-  };
 
   const handleSubscribe = async (planId: string, skipTrial = false) => {
     if (controlsLocked) return;
@@ -189,15 +177,6 @@ const Pricing = () => {
               : "Tenha controle total das suas finanças pessoais"}
           </p>
         </div>
-
-        {showRegion && billing.region && (
-          <RegionNotice
-            region={billing.region}
-            canSwitch={isAuthenticated}
-            busy={billing.savingRegion}
-            onUseUsd={handleUseUsd}
-          />
-        )}
 
         {subscription?.needsPaymentUpdate && (
           <div className="mb-8 p-4 rounded-xl border border-destructive/40 bg-destructive/5 text-center">
