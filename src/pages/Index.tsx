@@ -18,8 +18,9 @@ import VoiceExpenseBar from "@/components/VoiceExpenseBar";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Plus, Settings, Wallet, CalendarDays, LogOut, TrendingDown, TrendingUp, ChevronLeft, ChevronRight, Headphones, Building2, Menu, BookOpen, Download, UserX } from "lucide-react";
+import { Plus, Settings, Wallet, CalendarDays, LogOut, TrendingDown, TrendingUp, ChevronLeft, ChevronRight, Headphones, Building2, Menu, BookOpen, Download, UserX, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import InstallPWAButton from "@/components/InstallPWAButton";
 import { format, addMonths, subMonths } from "date-fns";
 import { ptBR, enUS, es as esLocale } from "date-fns/locale";
@@ -33,6 +34,7 @@ type View = "dashboard" | "category" | "report" | "reserva_investimentos";
 
 const Index = () => {
   const { user, isAuthenticated, isLoading, logout, subscription } = useAuth();
+  const { isAdmin } = useIsAdmin();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const dateLocale = language === "en" ? enUS : language === "es" ? esLocale : ptBR;
@@ -150,6 +152,11 @@ const Index = () => {
                   <Button variant="ghost" className="justify-start rounded-xl" onClick={() => setView(view === "report" ? "dashboard" : "report")}>
                     <CalendarDays className="w-4 h-4 mr-2" /> {t("Relatório Mensal")}
                   </Button>
+                  {isAdmin && (
+                    <Button variant="ghost" className="justify-start rounded-xl text-primary" onClick={() => navigate("/admin")}>
+                      <ShieldCheck className="w-4 h-4 mr-2" /> {t("Painel Admin")}
+                    </Button>
+                  )}
                   <InstallPWAButton variant="menu" />
                   <Button variant="ghost" className="justify-start rounded-xl text-muted-foreground hover:text-destructive" onClick={() => navigate("/excluir-conta")}>
                     <UserX className="w-4 h-4 mr-2" /> {t("Excluir conta")}

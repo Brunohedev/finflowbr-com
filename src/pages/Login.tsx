@@ -7,7 +7,8 @@ const Login = () => {
   const { isAuthenticated, isLoading, login, register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const safeNext = searchParams.get("next") === "/planos" ? "/planos" : "/app";
+  const requestedNext = searchParams.get("next");
+  const safeNext = requestedNext === "/planos" || requestedNext === "/admin" ? requestedNext : "/app";
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {

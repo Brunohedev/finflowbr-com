@@ -16,12 +16,20 @@ import Onboarding from "./pages/Onboarding";
 import Privacy from "./pages/Privacy";
 import DeleteAccount from "./pages/DeleteAccount";
 import PublicDeleteAccount from "./pages/PublicDeleteAccount";
+import Admin from "./pages/Admin";
 import { AuthProvider } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AuthenticatedRoute from "./components/AuthenticatedRoute";
+import AdminRoute from "./components/AdminRoute";
+import { useSalesTracking } from "./hooks/useSalesTracking";
 import { LanguageProvider } from "./i18n/LanguageContext";
 
 const queryClient = new QueryClient();
+
+const SalesTrackingListener = () => {
+  useSalesTracking();
+  return null;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -31,6 +39,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <SalesTrackingListener />
           <Routes>
             {/* Root: redirect to /login or /app based on auth */}
             <Route path="/" element={<RootRedirect />} />
@@ -48,6 +57,7 @@ const App = () => (
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/delete-account" element={<PublicDeleteAccount />} />
             <Route path="/excluir-conta" element={<AuthenticatedRoute><DeleteAccount /></AuthenticatedRoute>} />
+            <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

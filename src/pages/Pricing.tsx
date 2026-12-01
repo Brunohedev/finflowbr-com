@@ -15,6 +15,7 @@ import {
 import { useBillingCheckout } from "@/hooks/useBillingCheckout";
 import { ConsentDialog } from "@/components/billing/ConsentDialog";
 import { PLAN_PRICES, checkoutMessage, currencyForDisplay } from "@/lib/billingDisplay";
+import { trackCtaClick } from "@/lib/salesTracking";
 
 interface Plan {
   id: string;
@@ -104,6 +105,7 @@ const Pricing = () => {
 
   const handleSubscribe = async (planId: string, skipTrial = false) => {
     if (controlsLocked) return;
+    trackCtaClick(planId, skipTrial ? "direct" : "trial", "/planos");
     if (capabilities.checkoutV2) {
       if (!isAuthenticated) {
         navigate("/login?mode=register&next=/planos");

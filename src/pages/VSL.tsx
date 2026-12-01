@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import VSLVideoPlayer from "@/components/VSLVideoPlayer";
 import vslVideo from "@/assets/vsl-finflow.mp4.asset.json";
 import { GET_STARTED_PATH } from "@/lib/getStarted";
+import { trackCtaClick } from "@/lib/salesTracking";
 import {
   ArrowRight,
   Check,
@@ -25,6 +26,7 @@ const VSL = () => {
   const [watchedSec, setWatchedSec] = useState(0);
 
   const handleGetStarted = () => {
+    trackCtaClick("vsl", "vsl", "/vsl");
     navigate(GET_STARTED_PATH);
   };
 
