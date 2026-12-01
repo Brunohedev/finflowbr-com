@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SalesAnalyticsPayload, SalesChannel } from "../../../supabase/functions/_shared/salesAnalytics";
 import { loadSavedInfluencerLinks } from "@/lib/influencerLinks";
+import { ALL_INFLUENCERS, filterInfluencerResults, getInfluencerOptions } from "@/lib/influencerResults";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const CHANNEL_LABELS: Record<SalesChannel, string> = {
   instagram: "Instagram",
@@ -20,7 +23,11 @@ export const formatBrl = (cents: number) =>
 export const formatRate = (rate: number | null) => (rate === null ? "—" : `${rate.toFixed(1)}%`);
 
 export default function SalesBreakdownTables({ data }: { data: SalesAnalyticsPayload }) {
-  const influencerNames = new Map(loadSavedInfluencerLinks().map((link) => [link.slug, link.name]));
+  const [selectedInfluencer, setSelectedInfluencer] = useState(ALL_INFLUENCERS);
+  const links = loadSavedInfluencerLinks();
+  const influencerNames = new Map(links.map((link) => [link.slug, link.name]));
+  const influencerOptions = getInfluencerOptions(data.byCampaign, links);
+  const influencerRows = filterInfluencerResults(data.byCampaign, selectedInfluencer);
   const chartData = data.byChannel.map((row) => ({
     name: CHANNEL_LABELS[row.channel],
     Visitantes: row.uniqueVisitors,
@@ -162,12 +169,27 @@ export default function SalesBreakdownTables({ data }: { data: SalesAnalyticsPay
       {/* Campanha e Influenciador */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-heading">Desempenho por campanha e influenciador</CardTitle>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle className="text-base font-heading">Resultados por influenciador e campanha</CardTitle>
+            <Select value={selectedInfluencer} onValueChange={setSelectedInfluencer}>
+              <SelectTrigger className="w-full sm:w-72" aria-label="Filtrar resultados por influenciador">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_INFLUENCERS}>Todos os influenciadores</SelectItem>
+                {influencerOptions.map((option) => (
+                  <SelectItem key={option.code} value={option.code}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          {data.byCampaign.length === 0 ? (
+          {influencerRows.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4">
-              Nenhuma visita ou venda atribuída a parâmetros de campanha (utm_campaign) ou influenciador (ref/influencer) neste período.
+              {selectedInfluencer === ALL_INFLUENCERS
+                ? "Nenhum resultado atribuído a campanhas ou influenciadores nos filtros selecionados."
+                : "Nenhum resultado registrado para este influenciador nos filtros selecionados."}
             </p>
           ) : (
             <Table>
@@ -186,7 +208,7 @@ export default function SalesBreakdownTables({ data }: { data: SalesAnalyticsPay
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.byCampaign.map((row, idx) => (
+                {influencerRows.map((row, idx) => (
                   <TableRow key={`${row.campaign}-${row.influencer ?? ""}-${idx}`}>
                     <TableCell className="font-medium">{row.campaign}</TableCell>
                     <TableCell>{row.influencer ? influencerNames.get(row.influencer) ?? row.influencer : "—"}</TableCell>
