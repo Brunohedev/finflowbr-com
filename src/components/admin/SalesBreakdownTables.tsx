@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SalesAnalyticsPayload, SalesChannel } from "../../../supabase/functions/_shared/salesAnalytics";
+import { loadSavedInfluencerLinks } from "@/lib/influencerLinks";
 
 const CHANNEL_LABELS: Record<SalesChannel, string> = {
   instagram: "Instagram",
@@ -19,6 +20,7 @@ export const formatBrl = (cents: number) =>
 export const formatRate = (rate: number | null) => (rate === null ? "—" : `${rate.toFixed(1)}%`);
 
 export default function SalesBreakdownTables({ data }: { data: SalesAnalyticsPayload }) {
+  const influencerNames = new Map(loadSavedInfluencerLinks().map((link) => [link.slug, link.name]));
   const chartData = data.byChannel.map((row) => ({
     name: CHANNEL_LABELS[row.channel],
     Visitantes: row.uniqueVisitors,
@@ -187,7 +189,7 @@ export default function SalesBreakdownTables({ data }: { data: SalesAnalyticsPay
                 {data.byCampaign.map((row, idx) => (
                   <TableRow key={`${row.campaign}-${row.influencer ?? ""}-${idx}`}>
                     <TableCell className="font-medium">{row.campaign}</TableCell>
-                    <TableCell>{row.influencer ?? "—"}</TableCell>
+                    <TableCell>{row.influencer ? influencerNames.get(row.influencer) ?? row.influencer : "—"}</TableCell>
                     <TableCell>{CHANNEL_LABELS[row.channel]}</TableCell>
                     <TableCell className="text-right">{row.uniqueVisitors}</TableCell>
                     <TableCell className="text-right">{row.ctaClicks}</TableCell>

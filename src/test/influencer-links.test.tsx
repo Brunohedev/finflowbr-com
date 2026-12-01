@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { buildInfluencerLink, slugifyTrackingTag } from "@/lib/influencerLinks";
+import { buildInfluencerLink, loadSavedInfluencerLinks, slugifyTrackingTag } from "@/lib/influencerLinks";
 import { captureAttributionFromUrl } from "@/lib/salesTracking";
 import { classifyChannel } from "../../supabase/functions/_shared/salesAnalytics";
 import InfluencerLinkGenerator from "@/components/admin/InfluencerLinkGenerator";
@@ -26,18 +26,19 @@ describe("Influencer link generator utility", () => {
       source: "instagram",
       destination: "/",
       campaign: "Lançamento Dezembro",
+      trackingCode: "a123456789abcdef0123456789abcdef",
     });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
-    expect(res.url).toBe("https://finflowbr.com/?utm_source=instagram&utm_campaign=lancamento-dezembro&influencer=ana-claudia");
+    expect(res.url).toBe("https://finflowbr.com/?utm_source=instagram&utm_campaign=lancamento-dezembro&influencer=a123456789abcdef0123456789abcdef");
 
     localStorage.clear();
     const parsed = new URL(res.url);
     const attr = captureAttributionFromUrl(parsed.search);
     expect(attr.utm_source).toBe("instagram");
     expect(attr.utm_campaign).toBe("lancamento-dezembro");
-    expect(attr.influencer).toBe("ana-claudia");
+    expect(attr.influencer).toBe("a123456789abcdef0123456789abcdef");
     expect(classifyChannel({ utmSource: attr.utm_source })).toBe("instagram");
   });
 
@@ -49,7 +50,27 @@ describe("Influencer link generator utility", () => {
     });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.url).toBe("https://finflowbr.com/planos?utm_source=tiktok&influencer=lucas");
+    const parsed = new URL(res.url);
+    expect(parsed.pathname).toBe("/planos");
+    expect(parsed.searchParams.get("utm_source")).toBe("tiktok");
+    expect(parsed.searchParams.has("utm_campaign")).toBe(false);
+    expect(parsed.searchParams.get("influencer")).toMatch(/^[a-f0-9]{32}$/);
+    expect(res.url).not.toContain("lucas");
+  });
+
+  it("generates independent random codes instead of embedding the influencer name", () => {
+    const input = { name: "@Ana Silva", source: "instagram" as const, destination: "/" as const };
+    const first = buildInfluencerLink(input);
+    const second = buildInfluencerLink(input);
+    expect(first.ok && second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(first.influencerSlug).toMatch(/^[a-f0-9]{32}$/);
+    expect(first.influencerSlug).not.toBe(second.influencerSlug);
+    expect(first.url).not.toContain("ana-silva");
+  });
+
+  it("rejects a name supplied as the tracking code", () => {
+    expect(buildInfluencerLink({ name: "Ana", source: "instagram", destination: "/", trackingCode: "ana" }).ok).toBe(false);
   });
 });
 
@@ -72,10 +93,17 @@ describe("InfluencerLinkGenerator UI", () => {
     fireEvent.change(screen.getByLabelText(/Campanha/i), { target: { value: "Dezembro" } });
     fireEvent.click(screen.getByRole("button", { name: /Gerar e copiar link/i }));
 
-    const expectedUrl = "https://finflowbr.com/?utm_source=instagram&utm_campaign=dezembro&influencer=ana-silva";
     await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expectedUrl);
+      expect(navigator.clipboard.writeText).toHaveBeenCalled();
     });
+    const saved = loadSavedInfluencerLinks();
+    expect(saved).toHaveLength(1);
+    const expectedUrl = saved[0].url;
+    expect(saved[0].name).toBe("@Ana Silva");
+    expect(saved[0].slug).toMatch(/^[a-f0-9]{32}$/);
+    expect(expectedUrl).not.toContain("ana-silva");
+    expect(new URL(expectedUrl).searchParams.get("influencer")).toBe(saved[0].slug);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expectedUrl);
     expect(screen.getByText("Links salvos neste navegador (1)")).toBeInTheDocument();
 
     // Survives remount via localStorage

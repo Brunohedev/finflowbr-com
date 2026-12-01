@@ -48,15 +48,19 @@ export type BuildInfluencerLinkResult =
   | { ok: true; url: string; influencerSlug: string; campaignSlug?: string; utmSource: string }
   | { ok: false; error: string };
 
+export function createInfluencerCode(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
 export function buildInfluencerLink(input: {
   name: string;
   source: InfluencerSource;
   destination: InfluencerDestination;
   campaign?: string;
   origin?: string;
+  trackingCode?: string;
 }): BuildInfluencerLinkResult {
-  const influencerSlug = slugifyTrackingTag(input.name);
-  if (!influencerSlug) {
+  if (!slugifyTrackingTag(input.name)) {
     return { ok: false, error: "Informe o nome ou @ do influenciador." };
   }
 
@@ -67,6 +71,11 @@ export function buildInfluencerLink(input: {
 
   if (!VALID_DESTINATIONS.has(input.destination)) {
     return { ok: false, error: "Página de destino inválida." };
+  }
+
+  const influencerSlug = input.trackingCode ?? createInfluencerCode();
+  if (!/^[a-f0-9]{32}$/.test(influencerSlug)) {
+    return { ok: false, error: "Código de rastreamento inválido." };
   }
 
   const campaignSlug = input.campaign ? slugifyTrackingTag(input.campaign) : "";

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   buildInfluencerLink,
+  createInfluencerCode,
   INFLUENCER_DESTINATIONS,
   INFLUENCER_SOURCES,
   loadSavedInfluencerLinks,
@@ -45,6 +46,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 
 export default function InfluencerLinkGenerator() {
   const [name, setName] = useState("");
+  const [trackingCode, setTrackingCode] = useState(createInfluencerCode);
   const [source, setSource] = useState<InfluencerSource>("instagram");
   const [destination, setDestination] = useState<InfluencerDestination>("/");
   const [campaign, setCampaign] = useState("");
@@ -53,8 +55,8 @@ export default function InfluencerLinkGenerator() {
   const [links, setLinks] = useState<SavedInfluencerLink[]>(() => loadSavedInfluencerLinks());
 
   const preview = useMemo(
-    () => (name.trim() ? buildInfluencerLink({ name, source, destination, campaign }) : null),
-    [name, source, destination, campaign],
+    () => (name.trim() ? buildInfluencerLink({ name, source, destination, campaign, trackingCode }) : null),
+    [name, source, destination, campaign, trackingCode],
   );
 
   const markCopied = (key: string) => {
@@ -64,7 +66,7 @@ export default function InfluencerLinkGenerator() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const built = buildInfluencerLink({ name, source, destination, campaign });
+    const built = buildInfluencerLink({ name, source, destination, campaign, trackingCode });
     if ("error" in built) {
       setError(built.error);
       return;
@@ -126,7 +128,7 @@ export default function InfluencerLinkGenerator() {
                   placeholder="ex: @anasilva ou Ana Silva"
                   value={name}
                   maxLength={80}
-                  onChange={(e) => { setName(e.target.value); if (error) setError(null); }}
+                  onChange={(e) => { setName(e.target.value); setTrackingCode(createInfluencerCode()); if (error) setError(null); }}
                 />
               </div>
 
@@ -176,7 +178,7 @@ export default function InfluencerLinkGenerator() {
               <div className="rounded-xl border border-border bg-muted/50 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>Link pronto para enviar</span>
-                  <span>Identificador: <strong className="text-foreground">{preview.influencerSlug}</strong></span>
+                  <span className="break-all">Código: <strong className="text-foreground">{preview.influencerSlug}</strong></span>
                 </div>
                 <p className="text-xs font-mono break-all text-foreground">{preview.url}</p>
               </div>
