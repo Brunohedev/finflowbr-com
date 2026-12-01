@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SalesAnalyticsSection from "@/components/admin/SalesAnalyticsSection";
+import InfluencerLinkGenerator from "@/components/admin/InfluencerLinkGenerator";
 
 const Admin = () => (
   <div className="min-h-screen bg-background text-foreground">
@@ -22,7 +24,18 @@ const Admin = () => (
       </div>
     </header>
     <main className="max-w-5xl mx-auto px-4 py-6">
-      <SalesAnalyticsSection />
+      <Tabs defaultValue="analytics" className="space-y-6">
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="analytics">Analytics de Vendas</TabsTrigger>
+          <TabsTrigger value="links">Links de Influenciadores</TabsTrigger>
+        </TabsList>
+        <TabsContent value="analytics">
+          <SalesAnalyticsSection />
+        </TabsContent>
+        <TabsContent value="links">
+          <InfluencerLinkGenerator />
+        </TabsContent>
+      </Tabs>
     </main>
   </div>
 );
