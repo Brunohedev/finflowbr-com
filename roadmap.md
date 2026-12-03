@@ -1,4 +1,5 @@
 - [x] Split by Month in voice expense review
+- [x] Create an isolated FinFlow sales page at /vendas; desktop/mobile image, FAQ and attribution-preserving plans navigation verified; 21 existing regressions passed; no publication or payment changes.
 - [x] Stop stale devices from overwriting finance data (version-checked saves)
 - [ ] Restore Michelle's lost expenses — waiting on Supabase backup from user
 - [x] Reduce bank purchase ingestion delay: app-wide foreground sync, shared ingestion, pagination, verified webhooks

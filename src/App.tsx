@@ -11,6 +11,7 @@ import Cancelado from "./pages/Cancelado";
 import Login from "./pages/Login";
 import RootRedirect from "./pages/RootRedirect";
 import VSL from "./pages/VSL";
+import Sales from "./pages/Sales";
 import BankConnect from "./pages/BankConnect";
 import Onboarding from "./pages/Onboarding";
 import Privacy from "./pages/Privacy";
@@ -53,6 +54,7 @@ const App = () => (
             <Route path="/sucesso" element={<Sucesso />} />
             <Route path="/cancelado" element={<Cancelado />} />
             <Route path="/vsl" element={<VSL />} />
+            <Route path="/vendas" element={<Sales />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/delete-account" element={<PublicDeleteAccount />} />

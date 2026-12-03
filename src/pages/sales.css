@@ -1,0 +1,17 @@
+.sales-page { letter-spacing: 0; }
+.sales-page .sales-hero-content { min-height: 650px; }
+.sales-page .sales-hero-image { object-position: center; }
+.sales-page header { padding-top: env(safe-area-inset-top, 0px); }
+.sales-page footer { padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1600px) {
+  .sales-page .sales-hero-image { object-fit: contain; }
+}
+@media (max-width: 767px) {
+  .sales-page .sales-hero-content { min-height: 0; padding-bottom: 180px; }
+  .sales-page .sales-hero-copy { padding-top: 28px; padding-bottom: 24px; }
+  .sales-page .sales-hero-image { top: auto; bottom: 0; height: 180px; object-fit: cover; object-position: right center; }
+  .sales-page .sales-hero-copy h1 { font-size: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sales-page *, .sales-page *::before, .sales-page *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
