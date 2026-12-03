@@ -3,8 +3,10 @@ import { Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import posterAsset from "@/assets/videos/finflow-tap-payment-poster.jpg.asset.json";
+import videoAsset from "@/assets/videos/finflow-tap-category.mp4.asset.json";
 
-export function SalesBankVideo({ src }: { src: string }) {
+export function SalesBankVideo() {
+  const src = new URL(videoAsset.url, "https://finflowbr-com.lovable.app").href;
   const poster = posterAsset.url;
   const [failed, setFailed] = useState(false);
 

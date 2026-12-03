@@ -23,4 +23,4 @@
 - [ ] Publish frontend update and test real Stripe Live trial checkout/deletion on a test account — waiting on user to publish (`finflowbr-com.lovable.app`) and run an authenticated Live checkout/deletion check; iOS build remains separate
 - [x] Implement USD/BRL multi-currency billing from FinFlow Trial Lab (Stripe Live BRL prices, 6-month Semestral USD price + archived old monthly Semestral USD price, additive production DB migration, backend region/quote/setup-activation flow, Pricing/Sucesso/Auth updates, 112 tests, live endpoint probes and Playwright check)
 
-- [ ] Replace the sales demo bank interaction with a cartoon tap-payment video; retain interactive voice, animate floating expense name/value from terminal through categorization into phone, verify playback and regressions.
+- [x] Replace the sales demo bank interaction with a 14-second cartoon tap-payment video; floating expense name/value moves from terminal through category into phone; interactive voice preserved, desktop/mobile playback and attribution verified, 135 regressions passed; no publication or real banking changes.

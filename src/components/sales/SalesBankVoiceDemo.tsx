@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CreditCard, Landmark, Mic, Plus, Trash2 } from "lucide-react";
+import { Mic, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  BANK_TX_QUEUE, DEMO_BANKS, VOICE_PRESETS, formatUsd, parseVoiceExpense,
-  type DemoCategory, type DemoExpense, type SimulatedBankTx,
+  VOICE_PRESETS, formatUsd, parseVoiceExpense,
+  type DemoExpense,
 } from "@/lib/salesDemo";
+
+import { SalesBankVideo } from "./SalesBankVideo";
 
 interface SalesBankVoiceDemoProps {
   essentialsLimit: number;
@@ -19,12 +21,6 @@ interface SalesBankVoiceDemoProps {
 export function SalesBankVoiceDemo({
   essentialsLimit, wantsLimit, reserveTarget, expenses, onAddExpense, onRemoveExpense,
 }: SalesBankVoiceDemoProps) {
-  const [selectedBank, setSelectedBank] = useState<string>(DEMO_BANKS[0]);
-  const [bankConnected, setBankConnected] = useState(false);
-  const [connectingBank, setConnectingBank] = useState(false);
-  const [txCursor, setTxCursor] = useState(0);
-  const [pendingTx, setPendingTx] = useState<SimulatedBankTx | null>(null);
-
   const [voiceInput, setVoiceInput] = useState("");
   const [listeningPhrase, setListeningPhrase] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -44,30 +40,6 @@ export function SalesBankVoiceDemo({
   const totalSpent = essentialsSpent + wantsSpent;
   const remainingToSpend = spendPool - totalSpent;
   const dailyAllowance = Math.max(0, Math.round(remainingToSpend / 15));
-
-  const handleConnectBank = () => {
-    if (connectingBank) return;
-    setConnectingBank(true);
-    schedule(() => {
-      setConnectingBank(false);
-      setBankConnected(true);
-      const first = BANK_TX_QUEUE[0];
-      if (first) { setPendingTx(first); setTxCursor(1); }
-    }, 550);
-  };
-
-  const handleSimulatePurchase = () => {
-    const next = BANK_TX_QUEUE[txCursor % BANK_TX_QUEUE.length];
-    if (!next) return;
-    setPendingTx({ ...next, id: `${next.id}-${txCursor}` });
-    setTxCursor((c) => c + 1);
-  };
-
-  const handleCategorizeBankTx = (category: DemoCategory) => {
-    if (!pendingTx) return;
-    onAddExpense({ name: pendingTx.merchant, amount: pendingTx.amount, category, source: "bank" });
-    setPendingTx(null);
-  };
 
   const triggerVoicePhrase = (phrase: string) => {
     setVoiceError(null);
@@ -113,65 +85,7 @@ export function SalesBankVoiceDemo({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-background/80 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="sales-eyebrow flex items-center gap-2 text-xs uppercase text-primary"><Landmark className="h-3.5 w-3.5" />Integração com o banco</p>
-            {bankConnected && <span className="inline-flex items-center gap-1 text-xs text-primary"><CheckCircle2 className="h-3.5 w-3.5" />{selectedBank}</span>}
-          </div>
-
-          {!bankConnected ? (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">Escolha um banco fictício e veja as compras no cartão chegarem sozinhas no app.</p>
-              <div className="flex flex-wrap gap-2">
-                {DEMO_BANKS.map((bank) => (
-                  <button
-                    key={bank}
-                    type="button"
-                    onClick={() => setSelectedBank(bank)}
-                    className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${selectedBank === bank ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {bank}
-                  </button>
-                ))}
-              </div>
-              <Button onClick={handleConnectBank} disabled={connectingBank} className="w-full rounded-full">
-                <Landmark className="h-4 w-4" /> {connectingBank ? "Conectando banco fictício..." : `Conectar ${selectedBank}`}
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {pendingTx ? (
-                <div className="rounded-xl border border-primary/40 bg-primary/10 p-3.5 space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <CreditCard className="h-4 w-4 text-primary" />
-                      <div>
-                        <p className="text-xs text-primary">Nova compra chegou do banco</p>
-                        <p className="text-sm font-medium">{pendingTx.merchant}</p>
-                      </div>
-                    </div>
-                    <span className="font-heading text-base font-semibold">-{formatUsd(pendingTx.amount)}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => handleCategorizeBankTx("essentials")} className="flex-1 rounded-full">
-                      Essenciais {pendingTx.suggestedCategory === "essentials" ? "(sugerido)" : ""}
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => handleCategorizeBankTx("wants")} className="flex-1 rounded-full">
-                      Desejos {pendingTx.suggestedCategory === "wants" ? "(sugerido)" : ""}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className="rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
-                  Compra categorizada! Simule outra compra no cartão para ver o saldo atualizar na hora.
-                </p>
-              )}
-              <Button variant="outline" size="sm" onClick={handleSimulatePurchase} className="w-full rounded-full">
-                <Plus className="h-3.5 w-3.5" /> Simular nova compra do banco
-              </Button>
-            </div>
-          )}
-        </div>
+        <SalesBankVideo />
 
         <div className="rounded-2xl border border-border bg-background/80 p-5 space-y-4">
           <p className="sales-eyebrow flex items-center gap-2 text-xs uppercase text-primary"><Mic className="h-3.5 w-3.5" />Registrar por áudio</p>

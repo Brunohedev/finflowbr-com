@@ -40,7 +40,17 @@ describe("salesDemo helpers", () => {
 });
 
 describe("SalesDemo interactive mini-app", () => {
-  it("updates surplus when income changes, simulates bank + voice, and shows progression", async () => {
+  it("does not record a fictional bank expense when the video plays", () => {
+    const { container } = render(<MemoryRouter><SalesDemo plansPath="/planos" /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("tab", { name: /2\. Banco e áudio/i }));
+    const video = container.querySelector("video");
+    if (!video) throw new Error("Bank demonstration video is missing");
+    fireEvent.play(video);
+    fireEvent.ended(video);
+    expect(screen.getAllByText("$1,645").length).toBe(1);
+    expect(screen.getByText("Gastos registrados (3)")).toBeInTheDocument();
+  });
+  it("updates surplus when income changes, records voice expenses, and shows progression", async () => {
     render(
       <MemoryRouter>
         <SalesDemo plansPath="/planos?influencer=abc" />
@@ -55,19 +65,11 @@ describe("SalesDemo interactive mini-app", () => {
     expect(screen.getByText("$5,000")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /2\. Banco e áudio/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Conectar Chase/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Whole Foods Market")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Essenciais/i }));
-    expect(screen.getByText("Whole Foods Market")).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: /Gastei 25 no mercado/i }));
     await waitFor(() => {
       expect(screen.getByText(/salvo em Essenciais/i)).toBeInTheDocument();
     });
+    expect(screen.getAllByText("$1,485 de $2,500").length).toBe(1);
 
     fireEvent.click(screen.getByRole("tab", { name: /3\. Com os anos/i }));
     expect(screen.getByText(/Saiba quanto você vai ter daqui a 1, 5, 10 e 20 anos/i)).toBeInTheDocument();
