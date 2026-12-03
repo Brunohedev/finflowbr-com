@@ -1,5 +1,6 @@
 # AGENTS.md
 - The public sales page is isolated at /vendas, reuses existing /planos navigation with attribution intact, and owns only presentation and visit tracking — why: marketing changes must not alter authentication, billing or financial workflows.
+- Sales bank videos use CDN asset pointers with explicit user-controlled playback and remain independent of demo expense state — why: watching a fictional purchase must not record expenses or invoke real bank services.
 - Account deletion uses an authentication-only guard, checks exclusive Plaid Item ownership before production revocation, cleans non-cascading user_id records, and deletes auth last using existing cascades; fail closed without raw provider errors — why: unpaid accounts need deletion without opening paid features or losing retry credentials early.
 
 - CSS owns iOS safe-area spacing using viewport-fit=cover and env() insets; keep native automatic content insets disabled to avoid double spacing. Public login uses its own iOS-only layout rules, not dashboard selectors, to reserve navigation space without affecting authenticated screens.
