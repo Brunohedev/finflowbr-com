@@ -1,84 +1,80 @@
-import { ArrowRight, Check, CircleDollarSign, PiggyBank, SlidersHorizontal, Wallet } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { SalesSection } from "./SalesSection";
 
 const benefits = [
-  { icon: Wallet, title: "Saiba quanto ainda pode gastar", description: "Veja o dinheiro restante no mês e entenda para onde cada gasto está levando você." },
-  { icon: SlidersHorizontal, title: "Um orçamento que cabe na sua vida", description: "Organize essenciais, desejos e investimentos com percentuais que você pode ajustar." },
-  { icon: PiggyBank, title: "Dê um destino ao que sobra", description: "Acompanhe sua reserva de emergência e transforme seus objetivos em metas financeiras." },
+  ["Dinheiro restante no mês", "Veja, em um número, quanto ainda sobra depois de todos os gastos."],
+  ["Orçamento 50-30-20 ajustável", "Essenciais, desejos e investimentos com percentuais que você define."],
+  ["Gastos, parcelas e recorrências", "Despesas pagas e pendentes organizadas em um só lugar."],
+  ["Reserva e metas", "Acompanhe sua reserva de emergência e o progresso dos seus objetivos."],
+];
+
+const steps = [
+  ["Dia 1", "Organize sua renda", "Adicione suas fontes de renda e defina como dividir o orçamento."],
+  ["Semana 1", "Traga seus gastos", "Registre despesas, parcelas e contas fixas do mês."],
+  ["Mês 1", "Veja o que sobra", "Entenda para onde vai o dinheiro e dê um destino ao que fica."],
 ];
 
 const questions = [
-  { question: "Preciso entender de finanças para usar?", answer: "Não. O FinFlow organiza receitas, despesas e metas em uma visão simples, com foco no dinheiro que ainda resta no mês." },
-  { question: "O que posso acompanhar no FinFlow?", answer: "Suas fontes de renda, despesas pagas e pendentes, recorrências, parcelas, orçamento por categoria, reserva de emergência, investimentos e metas." },
-  { question: "Como funciona o teste de 3 dias?", answer: "Novos assinantes elegíveis podem escolher um plano e iniciar o teste grátis. Antes de confirmar, você vê o valor, a data da próxima cobrança e as condições. Após o teste, o plano escolhido é cobrado se a assinatura não for cancelada." },
-  { question: "Posso assinar sem fazer o teste?", answer: "Sim. Na página de planos, escolha Assinar agora para contratar diretamente, ou Começar 3 dias grátis para testar, quando disponível para sua conta." },
-  { question: "Preciso conectar minha conta bancária?", answer: "Não. Você pode registrar suas receitas e despesas manualmente e organizar suas finanças sem conectar um banco." },
+  ["Preciso entender de finanças para usar?", "Não. O FinFlow organiza receitas, despesas e metas em uma visão simples, com foco no dinheiro que ainda resta no mês."],
+  ["Como funciona o teste de 3 dias?", "Novos assinantes elegíveis podem escolher um plano e iniciar o teste grátis. Antes de confirmar, você vê o valor, a data da próxima cobrança e as condições. Após o teste, o plano escolhido é cobrado se a assinatura não for cancelada."],
+  ["Posso assinar sem fazer o teste?", "Sim. Na página de planos, escolha Assinar agora para contratar diretamente, ou Começar 3 dias grátis para testar, quando disponível para sua conta."],
+  ["Preciso conectar minha conta bancária?", "Não. Você pode registrar suas receitas e despesas manualmente."],
 ];
 
 export function SalesDetails({ plansPath }: { plansPath: string }) {
   return (
     <>
-      <section id="beneficios" className="scroll-mt-24 border-b border-border bg-card">
-        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 md:grid-cols-3 md:gap-12 md:py-16">
-          {benefits.map(({ icon: Icon, title, description }) => (
-            <article key={title}>
-              <Icon className="mb-5 h-7 w-7 text-primary" strokeWidth={1.5} />
-              <h2 className="mb-3 text-xl font-semibold leading-snug">{title}</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+      <SalesSection id="beneficios" index="01" label="O que você recebe" title={<>Clareza sobre o seu dinheiro, <span className="text-primary">todo mês</span>.</>} intro="Nada de planilha complicada: o FinFlow mostra o que entra, o que sai e o que fica para você.">
+        <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2">
+          {benefits.map(([title, text], i) => (
+            <article key={title} className="bg-background p-8">
+              <p className="sales-eyebrow mb-8 flex justify-between text-xs text-muted-foreground"><span>0{i + 1}</span><span className="text-primary">Incluso</span></p>
+              <h3 className="mb-3 font-heading text-2xl font-medium">{title}</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
             </article>
           ))}
         </div>
-      </section>
+      </SalesSection>
 
-      <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-16 md:py-24">
-        <div className="grid gap-12 md:grid-cols-[1fr_1.15fr] md:gap-20">
-          <div>
-            <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-primary">Menos complicação. Mais clareza.</p>
-            <h2 className="max-w-md text-3xl font-semibold leading-tight md:text-4xl">Seu mês organizado.<br />Seus planos mais perto.</h2>
-            <p className="mt-5 max-w-sm leading-relaxed text-muted-foreground">Você não precisa de mais uma planilha. Precisa saber o que entra, o que sai e o que fica para você.</p>
-            <Button asChild variant="link" className="mt-6 h-auto px-0 text-base"><Link to={plansPath}>Conhecer os planos <ArrowRight /></Link></Button>
+      <SalesSection id="como-funciona" index="02" label="A diferença" title={<>Feito para você ver o que <span className="text-primary">sobra</span>.</>}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-border p-8">
+            <p className="mb-6 text-sm text-muted-foreground">Planilhas e apps complexos</p>
+            <ul className="space-y-4 text-muted-foreground">{["Dezenas de tabelas e gráficos", "Você não sabe quanto ainda pode gastar", "Desiste depois de poucas semanas"].map(t => <li key={t} className="flex gap-3"><X className="mt-0.5 h-5 w-5 shrink-0" />{t}</li>)}</ul>
           </div>
-          <ol className="divide-y divide-border">
-            {[
-              ["01", "Comece com a sua renda", "Adicione suas fontes de renda e defina o orçamento do mês."],
-              ["02", "Traga seus gastos para um só lugar", "Registre despesas e acompanhe categorias, parcelas e pagamentos."],
-              ["03", "Veja o que sobra. Decida melhor.", "Acompanhe seu dinheiro restante e avance nas metas que importam."],
-            ].map(([number, title, text]) => (
-              <li key={number} className="flex gap-5 py-6 first:pt-0">
-                <span className="font-heading text-sm text-primary">{number}</span>
-                <div><h3 className="mb-2 text-lg font-semibold">{title}</h3><p className="text-sm leading-relaxed text-muted-foreground">{text}</p></div>
-              </li>
-            ))}
-          </ol>
+          <div className="rounded-2xl border border-primary/40 bg-primary/5 p-8">
+            <p className="mb-6 text-sm text-primary">FinFlow</p>
+            <ul className="space-y-4">{["Um número principal: o que sobra no mês", "Orçamento dividido de forma automática", "Simples o bastante para usar todo dia"].map(t => <li key={t} className="flex gap-3"><Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />{t}</li>)}</ul>
+          </div>
         </div>
-      </section>
+      </SalesSection>
 
-      <section className="bg-secondary py-12 md:py-16">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="flex items-center gap-3"><CircleDollarSign className="h-6 w-6 text-primary" /><h2 className="text-2xl font-semibold">Tudo que você precisa. Nada para complicar.</h2></div>
-          <ul className="mt-8 grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            {["Receitas e despesas em um só lugar", "Categorias e orçamento personalizáveis", "Despesas recorrentes e parceladas", "Reserva de emergência e metas", "Acompanhamento de investimentos", "Relatório e visão mensal"].map(item => <li key={item} className="flex items-center gap-3"><Check className="h-4 w-4 shrink-0 text-primary" />{item}</li>)}
-          </ul>
-        </div>
-      </section>
+      <SalesSection index="03" label="Trajetória" title={<>Seu primeiro <span className="text-primary">mês</span> organizado.</>}>
+        <ol className="grid gap-10 border-l border-border pl-8 md:grid-cols-3 md:border-l-0 md:border-t md:pl-0 md:pt-10">
+          {steps.map(([when, title, text]) => (
+            <li key={title} className="relative">
+              <span className="absolute -left-[37px] top-1 h-2.5 w-2.5 rounded-full bg-primary md:-top-[45px] md:left-0" />
+              <p className="sales-eyebrow mb-3 text-xs uppercase text-primary">{when}</p>
+              <h3 className="mb-2 font-heading text-2xl font-medium">{title}</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </SalesSection>
 
-      <section id="duvidas" className="mx-auto max-w-3xl scroll-mt-24 px-6 py-16 md:py-24">
-        <p className="mb-3 text-center text-xs font-semibold uppercase tracking-widest text-primary">Antes de começar</p>
-        <h2 className="mb-8 text-center text-3xl font-semibold">Suas dúvidas, sem complicação.</h2>
-        <Accordion type="single" collapsible>
-          {questions.map(({ question, answer }, index) => <AccordionItem value={String(index)} key={question}><AccordionTrigger className="gap-4 text-left text-base">{question}</AccordionTrigger><AccordionContent className="leading-relaxed text-muted-foreground">{answer}</AccordionContent></AccordionItem>)}
+      <SalesSection id="duvidas" index="04" label="Dúvidas" title="Antes de começar.">
+        <Accordion type="single" collapsible className="max-w-3xl">
+          {questions.map(([q, a]) => <AccordionItem value={q} key={q} className="border-border"><AccordionTrigger className="gap-4 py-6 text-left text-lg">{q}</AccordionTrigger><AccordionContent className="leading-relaxed text-muted-foreground">{a}</AccordionContent></AccordionItem>)}
         </Accordion>
-      </section>
+      </SalesSection>
 
-      <section className="bg-foreground px-6 py-14 text-background md:py-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="mb-4 text-sm text-background/70">Seu próximo mês pode começar diferente.</p>
-          <h2 className="text-3xl font-semibold leading-tight md:text-4xl">Mais controle hoje.<br />Mais possibilidades amanhã.</h2>
-          <Button asChild size="lg" className="mt-8 h-12"><Link to={plansPath}>Começar com o FinFlow <ArrowRight /></Link></Button>
-          <p className="mt-4 text-xs text-background/70">Teste de 3 dias para novos assinantes elegíveis. Ou assine diretamente.</p>
-        </div>
+      <section className="sales-glow border-t border-border px-6 py-24 text-center md:py-32">
+        <h2 className="mx-auto max-w-3xl font-heading text-4xl font-medium leading-[1.05] md:text-6xl">Seu próximo mês pode começar <span className="text-primary">diferente</span>.</h2>
+        <Button asChild size="lg" className="mt-10 h-14 rounded-full px-8 text-base"><Link to={plansPath}>Começar 3 dias grátis <ArrowRight /></Link></Button>
+        <p className="mt-5 text-sm text-muted-foreground">Para novos assinantes elegíveis. Ou <Link to={plansPath} className="text-foreground underline underline-offset-4">assine agora</Link>.</p>
       </section>
     </>
   );
