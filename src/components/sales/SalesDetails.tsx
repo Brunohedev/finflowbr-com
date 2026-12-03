@@ -3,13 +3,12 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { SalesSection } from "./SalesSection";
-import { SalesDemo } from "./SalesDemo";
 
 const benefits = [
-  ["Dinheiro restante no mês", "Veja, em um número, quanto ainda sobra depois de todos os gastos."],
-  ["Orçamento 50-30-20 ajustável", "Essenciais, desejos e investimentos com percentuais que você define."],
-  ["Gastos, parcelas e recorrências", "Despesas pagas e pendentes organizadas em um só lugar."],
-  ["Reserva e metas", "Acompanhe sua reserva de emergência e o progresso dos seus objetivos."],
+  ["Sobra definida por regra", "Você escolhe quanto quer guardar no mês e o FinFlow mantém o restante dentro da linha sem cortar o que você gosta."],
+  ["Banco direto ou por áudio", "Conecte seu banco para as compras chegarem sozinhas, ou grave um áudio dizendo quanto gastou."],
+  ["Progressão com os anos", "Veja quanto o que sobra hoje pode virar em 1, 5, 10 e 20 anos de forma visual e simples."],
+  ["Reserva e metas reais", "Acompanhe sua reserva de emergência, parcelas, recorrências e objetivos em um só lugar."],
 ];
 
 const steps = [
@@ -40,9 +39,7 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </div>
       </SalesSection>
 
-      <SalesDemo />
-
-      <SalesSection id="diferenca" index="03" label="A diferença" title={<>Feito para você ver o que <span className="text-primary">sobra</span>.</>}>
+      <SalesSection id="diferenca" index="02" label="A diferença" title={<>Feito para você ver o que <span className="text-primary">sobra</span>.</>}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-border p-8">
             <p className="mb-6 text-sm text-muted-foreground">Planilhas e apps complexos</p>
@@ -55,7 +52,7 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </div>
       </SalesSection>
 
-      <SalesSection index="04" label="Trajetória" title={<>Seu primeiro <span className="text-primary">mês</span> organizado.</>}>
+      <SalesSection index="03" label="Trajetória" title={<>Seu primeiro <span className="text-primary">mês</span> organizado.</>}>
         <ol className="grid gap-10 border-l border-border pl-8 md:grid-cols-3 md:border-l-0 md:border-t md:pl-0 md:pt-10">
           {steps.map(([when, title, text]) => (
             <li key={title} className="relative">
@@ -68,7 +65,7 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </ol>
       </SalesSection>
 
-      <SalesSection id="duvidas" index="05" label="Dúvidas" title="Antes de começar.">
+      <SalesSection id="duvidas" index="04" label="Dúvidas" title="Antes de começar.">
         <Accordion type="single" collapsible className="max-w-3xl">
           {questions.map(([q, a]) => <AccordionItem value={q} key={q} className="border-border"><AccordionTrigger className="gap-4 py-6 text-left text-lg">{q}</AccordionTrigger><AccordionContent className="leading-relaxed text-muted-foreground">{a}</AccordionContent></AccordionItem>)}
         </Accordion>

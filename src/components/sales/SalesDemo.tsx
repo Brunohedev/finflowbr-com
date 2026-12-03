@@ -1,81 +1,153 @@
-import { Landmark, Mic, Target, TrendingUp } from "lucide-react";
-import type { ReactNode } from "react";
-import { SalesSection } from "./SalesSection";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Landmark, RotateCcw, Target, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  INITIAL_DEMO_EXPENSES, RATE_PRESETS, calculateProgression, formatUsd, type DemoExpense,
+} from "@/lib/salesDemo";
+import { SalesBudgetSim } from "./SalesBudgetSim";
+import { SalesBankVoiceDemo } from "./SalesBankVoiceDemo";
+import { SalesProgressionDemo } from "./SalesProgressionDemo";
 
-function Screen({ children }: { children: ReactNode }) {
-  return <div className="rounded-[1.75rem] border border-border bg-card p-5 shadow-2xl shadow-primary/5">{children}</div>;
-}
+type DemoTab = "budget" | "bank" | "future";
 
-function DemoRow({ step, icon, title, text, children, reverse }: { step: string; icon: ReactNode; title: ReactNode; text: string; children: ReactNode; reverse?: boolean }) {
+const TABS: { id: DemoTab; shortLabel: string; label: string; icon: typeof Target }[] = [
+  { id: "budget", shortLabel: "1. Meta", label: "1. Meta e simulação", icon: Target },
+  { id: "bank", shortLabel: "2. Banco", label: "2. Banco e áudio", icon: Landmark },
+  { id: "future", shortLabel: "3. Anos", label: "3. Com os anos", icon: TrendingUp },
+];
+
+export function SalesDemo({ plansPath }: { plansPath: string }) {
+  const [tab, setTab] = useState<DemoTab>("budget");
+  const [income, setIncome] = useState(4000);
+  const [essentialsPct, setEssentialsPct] = useState(50);
+  const [wantsPct, setWantsPct] = useState(30);
+  const [expenses, setExpenses] = useState<DemoExpense[]>(INITIAL_DEMO_EXPENSES);
+  const [monthlyOverride, setMonthlyOverride] = useState<number | null>(null);
+  const [rateIndex, setRateIndex] = useState(1);
+
+  const reservePct = Math.max(0, 100 - essentialsPct - wantsPct);
+  const essentialsLimit = Math.round((income * essentialsPct) / 100);
+  const wantsLimit = Math.round((income * wantsPct) / 100);
+  const reserveTarget = Math.round((income * reservePct) / 100);
+  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+  const remainingToSpend = essentialsLimit + wantsLimit - totalSpent;
+  const futureMonthly = monthlyOverride ?? reserveTarget;
+  const activeRate = (RATE_PRESETS[rateIndex] ?? RATE_PRESETS[1]).rate;
+  const twentyYearTotal = calculateProgression(futureMonthly, activeRate, 20).total;
+
+  const handleResetAll = () => {
+    setIncome(4000);
+    setEssentialsPct(50);
+    setWantsPct(30);
+    setExpenses(INITIAL_DEMO_EXPENSES);
+    setMonthlyOverride(null);
+    setRateIndex(1);
+  };
+
+  const handleAddExpense = (expense: Omit<DemoExpense, "id">) => {
+    setExpenses((prev) => [{ ...expense, id: `exp-${Date.now()}-${prev.length}` }, ...prev]);
+  };
+
+  const handleRemoveExpense = (id: string) => {
+    setExpenses((prev) => prev.filter((item) => item.id !== id));
+  };
+
   return (
-    <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-      <div className={reverse ? "md:order-2" : ""}>
-        <p className="sales-eyebrow mb-4 flex items-center gap-2 text-xs uppercase text-primary">{icon}{step}</p>
-        <h3 className="mb-4 font-heading text-3xl font-medium leading-tight md:text-4xl">{title}</h3>
-        <p className="leading-relaxed text-muted-foreground">{text}</p>
+    <div id="demonstracao" className="scroll-mt-24 rounded-[1.75rem] border border-border bg-card shadow-2xl shadow-primary/10">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+          <p className="sales-eyebrow text-xs uppercase text-muted-foreground">Mini experiência FinFlow · dados fictícios</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleResetAll}
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Reiniciar demo
+        </button>
       </div>
-      <div className={reverse ? "md:order-1" : ""}>{children}</div>
+
+      <div className="grid grid-cols-3 gap-2 border-b border-border bg-background/50 px-5 py-3.5 text-left">
+        <div>
+          <p className="text-[11px] text-muted-foreground">Sobra garantida</p>
+          <p className="font-heading text-lg font-semibold text-primary sm:text-2xl">{formatUsd(reserveTarget)}</p>
+        </div>
+        <div>
+          <p className="text-[11px] text-muted-foreground">Livre p/ gastar</p>
+          <p className={`font-heading text-lg font-semibold sm:text-2xl ${remainingToSpend < 0 ? "text-destructive" : "text-foreground"}`}>
+            {formatUsd(remainingToSpend)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] text-muted-foreground">Em 20 anos (est.)</p>
+          <p className="font-heading text-lg font-semibold text-accent sm:text-2xl">
+            {formatUsd(twentyYearTotal)}
+          </p>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Passos da demonstração interativa" className="grid grid-cols-3 gap-1.5 border-b border-border p-3 sm:p-4">
+        {TABS.map(({ id, shortLabel, label, icon: Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-medium transition-colors sm:text-sm ${
+                active ? "bg-primary text-primary-foreground" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="p-5 sm:p-7">
+        {tab === "budget" && (
+          <SalesBudgetSim
+            income={income}
+            essentialsPct={essentialsPct}
+            wantsPct={wantsPct}
+            onIncomeChange={(v) => { setIncome(v); setMonthlyOverride(null); }}
+            onSplitChange={(e, w) => { setEssentialsPct(e); setWantsPct(w); setMonthlyOverride(null); }}
+            onGoBank={() => setTab("bank")}
+            onGoFuture={() => setTab("future")}
+          />
+        )}
+        {tab === "bank" && (
+          <SalesBankVoiceDemo
+            essentialsLimit={essentialsLimit}
+            wantsLimit={wantsLimit}
+            reserveTarget={reserveTarget}
+            expenses={expenses}
+            onAddExpense={handleAddExpense}
+            onRemoveExpense={handleRemoveExpense}
+          />
+        )}
+        {tab === "future" && (
+          <SalesProgressionDemo
+            monthlySavings={futureMonthly}
+            rateIndex={rateIndex}
+            onRateIndexChange={setRateIndex}
+            onMonthlySavingsOverride={setMonthlyOverride}
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col items-start justify-between gap-3 border-t border-border bg-background/60 px-5 py-4 sm:flex-row sm:items-center">
+        <p className="text-xs text-muted-foreground">Gostou de testar? Use com seus números reais nos próximos 3 dias grátis.</p>
+        <Button asChild size="sm" className="rounded-full px-5">
+          <Link to={plansPath}>Começar 3 dias grátis <ArrowRight className="h-3.5 w-3.5" /></Link>
+        </Button>
+      </div>
     </div>
-  );
-}
-
-const growth = [["1 ano", "$6,240", 18], ["5 anos", "$36,180", 45], ["10 anos", "$84,900", 72], ["20 anos", "$231,400", 100]] as const;
-
-export function SalesDemo() {
-  return (
-    <SalesSection id="demonstracao" index="02" label="Como funciona" title={<>Você decide quanto <span className="text-primary">sobra</span>. O FinFlow garante.</>} intro="Veja na prática o que acontece desde o primeiro dia de uso.">
-      <div className="space-y-20 md:space-y-28">
-        <DemoRow step="Passo 1 · Sua meta" icon={<Target className="h-4 w-4" />} title={<>Escolha quanto quer que <span className="text-primary">sobre</span> no mês.</>} text="Logo ao começar, você define o valor que quer guardar. O FinFlow divide o restante da sua renda e mostra quanto pode gastar em cada parte — sem cortar o que você gosta. Seguindo a linha, o dinheiro sobra por regra.">
-          <Screen>
-            <p className="text-xs text-muted-foreground">Quero que sobre neste mês</p>
-            <p className="mt-1 font-heading text-4xl font-semibold text-primary">$800</p>
-            <div className="mt-5 space-y-4">
-              {[["Essenciais", "$1,650 de $2,000", 82], ["Desejos", "$540 de $1,000", 54], ["Sobra garantida", "$800 reservados", 100]].map(([k, v, p]) => (
-                <div key={k as string}>
-                  <div className="mb-1.5 flex justify-between text-xs"><span>{k}</span><span className="text-muted-foreground">{v}</span></div>
-                  <div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${p}%` }} /></div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-5 rounded-xl bg-primary/10 p-3 text-xs text-primary">Você está dentro da linha. Pode gastar $31 por dia até o fim do mês.</p>
-          </Screen>
-        </DemoRow>
-
-        <DemoRow reverse step="Passo 2 · Seus gastos" icon={<Landmark className="h-4 w-4" />} title={<>Gastou? Aparece <span className="text-primary">sozinho</span>.</>} text="Conecte seu banco e cada compra chega direto no app, já na categoria certa. Prefere não conectar? Toque no microfone, diga “gastei 25 no mercado” e a despesa está registrada.">
-          <Screen>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 rounded-xl border border-border p-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-primary"><Landmark className="h-4 w-4" /></span>
-                <div className="flex-1 text-sm"><p>Restaurante</p><p className="text-xs text-muted-foreground">Do banco · Desejos</p></div>
-                <span className="text-sm">-$42.00</span>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground"><Mic className="h-4 w-4" /></span>
-                <div className="flex-1 text-sm"><p className="italic">“Gastei 25 no mercado”</p><p className="text-xs text-primary">Registrado · Essenciais</p></div>
-                <span className="text-sm">-$25.00</span>
-              </div>
-              <div className="flex h-10 items-end justify-center gap-1" aria-hidden>
-                {[40, 70, 30, 90, 55, 80, 35, 65, 45].map((h, i) => <span key={i} className="w-1.5 rounded-full bg-primary/60" style={{ height: `${h}%` }} />)}
-              </div>
-            </div>
-          </Screen>
-        </DemoRow>
-
-        <DemoRow step="Passo 3 · Seu futuro" icon={<TrendingUp className="h-4 w-4" />} title={<>Saiba quanto você vai ter <span className="text-primary">com os anos</span>.</>} text="A progressão mostra para onde o que sobra hoje leva você: em 1, 5, 10 ou 20 anos. Cada mês dentro da linha aproxima você do seu objetivo.">
-          <Screen>
-            <p className="text-xs text-muted-foreground">Guardando $500 por mês</p>
-            <div className="mt-5 flex h-44 items-end gap-3">
-              {growth.map(([y, v, h]) => (
-                <div key={y} className="flex flex-1 flex-col items-center gap-2">
-                  <span className="text-[11px] font-medium">{v}</span>
-                  <div className="w-full rounded-t-lg bg-gradient-to-t from-primary/40 to-primary" style={{ height: `${h * 1.2}px` }} />
-                  <span className="text-[11px] text-muted-foreground">{y}</span>
-                </div>
-              ))}
-            </div>
-          </Screen>
-        </DemoRow>
-      </div>
-    </SalesSection>
   );
 }
