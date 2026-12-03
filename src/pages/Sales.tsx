@@ -25,7 +25,7 @@ export default function Sales() {
       <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur">
         <nav aria-label="Navegação da página de vendas" className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
           <Link to={`/vendas${search}`} aria-label="FinFlow início" className="font-heading text-xl font-semibold">FinFlow<span className="text-primary">.</span></Link>
-          <div className="hidden items-center gap-7 text-sm md:flex">{[["#beneficios", "Benefícios"], ["#como-funciona", "Diferença"], ["#duvidas", "Dúvidas"]].map(([h, l]) => <a key={h} href={h} className="text-muted-foreground transition-colors hover:text-foreground">{l}</a>)}</div>
+          <div className="hidden items-center gap-7 text-sm md:flex">{[["#beneficios", "Benefícios"], ["#demonstracao", "Como funciona"], ["#diferenca", "Diferença"], ["#duvidas", "Dúvidas"]].map(([h, l]) => <a key={h} href={h} className="text-muted-foreground transition-colors hover:text-foreground">{l}</a>)}</div>
           <Button asChild variant="ghost" size="sm"><Link to="/login">Entrar</Link></Button>
         </nav>
       </header>

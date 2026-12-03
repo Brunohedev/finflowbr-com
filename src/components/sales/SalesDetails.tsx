@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { SalesSection } from "./SalesSection";
+import { SalesDemo } from "./SalesDemo";
 
 const benefits = [
   ["Dinheiro restante no mês", "Veja, em um número, quanto ainda sobra depois de todos os gastos."],
@@ -39,7 +40,9 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </div>
       </SalesSection>
 
-      <SalesSection id="como-funciona" index="02" label="A diferença" title={<>Feito para você ver o que <span className="text-primary">sobra</span>.</>}>
+      <SalesDemo />
+
+      <SalesSection id="diferenca" index="03" label="A diferença" title={<>Feito para você ver o que <span className="text-primary">sobra</span>.</>}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-border p-8">
             <p className="mb-6 text-sm text-muted-foreground">Planilhas e apps complexos</p>
@@ -52,7 +55,7 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </div>
       </SalesSection>
 
-      <SalesSection index="03" label="Trajetória" title={<>Seu primeiro <span className="text-primary">mês</span> organizado.</>}>
+      <SalesSection index="04" label="Trajetória" title={<>Seu primeiro <span className="text-primary">mês</span> organizado.</>}>
         <ol className="grid gap-10 border-l border-border pl-8 md:grid-cols-3 md:border-l-0 md:border-t md:pl-0 md:pt-10">
           {steps.map(([when, title, text]) => (
             <li key={title} className="relative">
@@ -65,7 +68,7 @@ export function SalesDetails({ plansPath }: { plansPath: string }) {
         </ol>
       </SalesSection>
 
-      <SalesSection id="duvidas" index="04" label="Dúvidas" title="Antes de começar.">
+      <SalesSection id="duvidas" index="05" label="Dúvidas" title="Antes de começar.">
         <Accordion type="single" collapsible className="max-w-3xl">
           {questions.map(([q, a]) => <AccordionItem value={q} key={q} className="border-border"><AccordionTrigger className="gap-4 py-6 text-left text-lg">{q}</AccordionTrigger><AccordionContent className="leading-relaxed text-muted-foreground">{a}</AccordionContent></AccordionItem>)}
         </Accordion>
