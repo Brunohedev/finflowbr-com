@@ -24,3 +24,5 @@
 - [x] Implement USD/BRL multi-currency billing from FinFlow Trial Lab (Stripe Live BRL prices, 6-month Semestral USD price + archived old monthly Semestral USD price, additive production DB migration, backend region/quote/setup-activation flow, Pricing/Sucesso/Auth updates, 112 tests, live endpoint probes and Playwright check)
 
 - [x] Replace the sales demo bank interaction with a 14-second cartoon tap-payment video; floating expense name/value moves from terminal through category into phone; interactive voice preserved, desktop/mobile playback and attribution verified, 135 regressions passed; no publication or real banking changes.
+
+- [x] Restructure /vendas following the Porquim reference: introduction, benefits, interactive how-it-works, app video, plan choices, FAQ and closing CTA; 19 regressions and desktop/mobile flows passed, attribution preserved; no billing or publication changes.
